@@ -1,0 +1,32 @@
+# OS & editor junk
+.DS_Store
+._*
+Thumbs.db
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# IDE & local secrets
+.vscode/
+.idea/
+.env
+.env.*
+*.pem
+*.key
+
+# Large model weights, genomic signal matrices, and raw profiler traces (keep on server)
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.h5
+*.hdf5
+*trace*.json
+*.npz
+*.npy
+*.tar.gz
+*.zip
