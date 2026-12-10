@@ -5,7 +5,7 @@
 ## 本页目录
 
 - [1. 标准运行环境与硬件基线](#1-标准运行环境与硬件基线)
-- [2. 共享工作区目录契约](#2-共享工作区目录契约benchmark_workspace)
+- [2. 共享工作区目录契约](#2-共享工作区目录契约)
 - [3. 常用命令](#3-常用命令)
 - [4. 单次运行归档目录结构](#4-单次运行归档目录结构)
 - [5. 运行与安全规范](#5-运行与安全规范)
@@ -20,7 +20,7 @@
 | 任务附加工具 | `EZH2` 与 `Cistrome` 依赖 `BEDTools`；`check` 在宿主机缺依赖时自动借用 CPU 容器复核 |
 | 固定上游提交 | `10589002597a9ef06613ed41b6ee83e8dd565c25`（打包时由 Git 导出并记录） |
 
-## 2. 共享工作区目录契约（`$BENCHMARK_WORKSPACE`）
+## 2. 共享工作区目录契约
 
 运行 Benchmark 前，在仓库根目录设置共享工作区环境变量（所有资产与运行包均以**只读**方式挂载进实验容器）：
 
@@ -30,7 +30,7 @@ export BENCHMARK_WORKSPACE=/absolute/path/to/shared/chrombert
 
 | 子目录 | 用途与内容 |
 | --- | --- |
-| `$BENCHMARK_WORKSPACE/assets/hg38_1kb/` | 信号矩阵 HDF5（`hg38_6k_1kb.hdf5`，~12.75–13.40 GiB）、参考 BED、轨道元数据、预训练与官方任务权重、`dnabert2-117m` 离线快照、UCSC `hg38ToHg19.over.chain.gz`、Cistrome 25 万抽样清单 `MAZ_K562_sample250k_ids.csv` |
+| `$BENCHMARK_WORKSPACE/assets/hg38_1kb/` | 信号矩阵 HDF5（`hg38_6k_1kb.hdf5`，~12.75–13.40 GiB）<br>参考 BED 与轨道元数据<br>预训练与官方任务权重、`dnabert2-117m` 离线快照<br>UCSC `hg38ToHg19.over.chain.gz`、Cistrome 25 万抽样清单 `MAZ_K562_sample250k_ids.csv` |
 | `$BENCHMARK_WORKSPACE/cache/` | 从官方 `demo.tar.gz` 提取的中间输入缓存（如 `cache/official-gep/`、`cache/official-demo/`） |
 | `$BENCHMARK_WORKSPACE/bundles/` | 每次运行生成的不可变运行包（含导出的上游模型源码、配置与依赖校验） |
 | `$BENCHMARK_WORKSPACE/runs/benchmark/` | 每次运行的完整归档目录（配置、划分、预测、权重、Profiler trace、验收记录与日志） |
@@ -63,7 +63,7 @@ python3 benchmarks/benchmark.py launch ezh2 --mode full \
 
 ### 3.2 运行优化变体对照与 Profiler 采样
 
-所有对比变体（如 `gelu-builtin`、`gelu-bf16`、`gelu-layernorm`、`gelu-bf16-layernorm`）必须通过 `--from-run` 指定一个**已归档的基线运行目录**，以复用经过哈希核对的数据划分并校验硬件/软件环境一致性：
+运行优化变体或采集性能剖析时，统一复用已归档的基线运行目录，以确保数据划分、软硬件环境与基线完全对齐：
 
 ```bash
 # 3. 复用基线划分，运行优化变体全流程端到端对照
@@ -113,10 +113,10 @@ PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 
 ## 5. 运行与安全规范
 
-1. **严禁同卡混跑**：正式计时对照必须独占整张空闲 GPU，统一经 `benchmark.py launch`（带 GPU 队列锁）启动，严禁在实验进行中手动向同一张卡拉起诊断容器。
-2. **严禁直接修改上游模型源码**：算子与混合精度对比实验一律通过 `benchmarks/variants.py` 运行时注入（见 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），确保所有历史基线与官方 checkpoint 随时可复现。
-3. **分支同步规范**：代码与文档仓库同步统一使用 `git pull --ff-only` / `git merge --ff-only` 保持线性提交历史；个人临时连接脚本与草稿文件不纳入版本库。
-4. **文档脱敏规范**：本手册仓库严禁提交任何密码、Token（如 GitHub PAT / API Key）、公网 IP / SSH 端口或受控原始数据文件；大体积二进制产物（`.ckpt`、`.h5`、`trace.json`）一律留在服务器 `$BENCHMARK_WORKSPACE`，仅在文档中引用 `run_id` 与校验值。
+1. **严禁同卡混跑**：正式计时对照必须独占整张空闲 GPU，统一经带 GPU 队列锁的官方启动入口拉起，严禁在实验进行中向同一张卡手动启动诊断容器。
+2. **严禁直接修改上游模型源码**：算子与混合精度对比实验一律通过运行时注入实现（参见 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），保证历史基线与官方权重随时可复现。
+3. **分支同步规范**：代码与文档仓库同步统一使用快进合并保持线性提交历史；个人临时连接脚本与草稿文件不纳入版本库。
+4. **文档脱敏与资产隔离规范**：手册仓库严禁提交任何密码、Token、真实公网连接信息或受控原始数据；大体积模型权重、信号矩阵与原始 trace 一律留存服务器工作区，文档中仅引用运行编号与校验摘要。
 
 
 > 导航：[返回总目录](./README.md) · 下一章：[architecture](./architecture.md)

@@ -13,13 +13,13 @@
 
 | 编号 | 首次发现 | 状态 | 严重度 | 受影响范围 | 核心问题与一句话根因 |
 | --- | --- | --- | --- | --- | --- |
-| [PM-001](./PM-001-gep-header-dead-relu.md) | 2026-11-19 | `open` | `high` | `gep-all`、`gep-sampled` | GEP 从头微调坍缩为常数；`GeneralHeader` `Conv2d(1,1,(1,768)) + ReLU` 输出全落负半轴导致 dead ReLU，梯度归零 |
+| [PM-001](./PM-001-gep-header-dead-relu.md) | 2026-11-19 | `open` | `high` | `gep-all`、`gep-sampled` | GEP 从头微调坍缩为常数；通用预测头单通道卷积输出全负触发 ReLU 失活，梯度归零 |
 
 ## 实验前检查清单
 
-1. **跑任何计时对照前**：确认由 `benchmark.py launch` 队列锁独占整张 GPU，不手动向运行中显卡启动辅助容器。
-2. **看到 GEP 微调指标为 0 或验收容差报错**：不要重跑多卡浪费机时，直接检查 `GeneralHeader` 卷积后 `ReLU` 的正值激活比例（[PM-001](./PM-001-gep-header-dead-relu.md)）。
-3. **看到 eQTL / STARR 指标异常偏高**：优先核查 `split_manifest.json` 是否误用了教程重叠划分而非区间隔离正式配置（见 [benchmark §4](../benchmark.md#4-五项下游任务规格与防泄漏审计)）。
+1. **跑任何计时对照前**：确认由官方启动器的 GPU 队列锁独占整张显卡，不手动向运行中显卡启动辅助容器。
+2. **看到 GEP 微调指标为 0 或验收容差报错**：不要重跑多卡浪费机时，直接检查通用预测头卷积后 ReLU 的正值激活比例（[PM-001](./PM-001-gep-header-dead-relu.md)）。
+3. **看到 eQTL / STARR 指标异常偏高**：优先核查划分审计文件是否误用了教程重叠划分而非区间隔离正式配置（见 [benchmark §4](../benchmark.md#4-五项下游任务规格与防泄漏审计)）。
 
 
 > 导航：[返回总目录](../README.md) · 首篇复盘：[PM-001](./PM-001-gep-header-dead-relu.md) · 工程决策：[decisions/](../decisions/README.md)

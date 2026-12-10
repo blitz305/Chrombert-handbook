@@ -15,16 +15,18 @@
 
 ## 2. 写作规范
 
-1. **先给结论再展证据**：每篇文档标题后紧跟 3 行以内 `> **TL;DR**：...`，直接写清改动、核心结果与是否采纳。
-2. **数据必须可溯源**：正文中出现的关键指标必须对应明确的 `git_commit`、配置文件、`run_id` 与验收状态（`check.json`）；明确区分「全量/正式基准验收」「固定权重对照」「采样 Profiler」「已作废的污染运行」。
-3. **显式标注证据等级**：涉及模型行为与机理解释时，区分 `[论文设计]`、`[源码实证]`、`[实验验证]` 与 `[待验证]`，禁止把由函数名推测的行为写成源码事实。
-4. **内部跳转保持相对路径**：全部跨文件引用统一使用带 `.md` 后缀的相对路径（如 `../postmortems/PM-001-gep-header-dead-relu.md`），以保证在 GitHub 网页端与本地 Markdown 编辑器中均可直接跳转。服务器归档目录与 `ChromBERT` 源码行号请使用行内代码标注（如 `` `official_ezh2_20261123_151649_crzotig2` ``），避免写入无法在文档仓库本地解析的断链。
+1. **先给结论再展证据**：每篇文档标题后紧跟 3 行以内 TL;DR 摘要，直接写清改动内容、核心结果与是否采纳。
+2. **阅读叙述与工程规格分层**：开场导言、动机背景与机理解释保持流畅自然的人话中文，不在句子中间连塞模块路径、超参键值对或哈希串；源码位置、参数配置、命令与对比数据统一收进结构化表格或独立代码块。
+3. **数据可溯源、未验证项明示**：正文中出现的关键指标须对应明确的代码提交、配置文件、运行编号与验收状态，并区分「全量/正式基准」「固定权重对照」「采样 Profiler」；尚未实测的推测用自然语言注明「待实测验证」，不将猜测写成源码事实。
+4. **内部跳转保持相对路径**：全部跨文件引用统一使用带 `.md` 后缀的相对路径（如 `../postmortems/PM-001-gep-header-dead-relu.md`），保证在 GitHub 网页端与本地编辑器中均可直接跳转；服务器运行编号与上游源码行号使用行内代码标注，不写本地无法解析的断链。
 
 ## 3. YAML Frontmatter 字段约定
 
-- **`EXP-NNN-*.md`** 必填键：`id`、`title`、`date`、`status`（`proposed | running | adopted | partial | rejected | superseded`）、`tasks`、`variant`、`git_commit`（建议补充 `baseline_ref`、`hardware`、`tags`）。
-- **`PM-NNN-*.md`** 必填键：`id`、`title`、`date`、`status`（`open | mitigated | resolved | wontfix`）、`severity`（`high | medium | low`）、`tasks`（建议补充 `updated`、`git_commit`、`tags`）。
-- **`ADR-NNN-*.md`** 必填键：`id`、`title`、`date`、`status`（`proposed | accepted | deprecated | superseded`）（建议补充 `deciders`）。
+| 文档类型 | 必填字段 | 状态 / 枚举取值 | 建议选填字段 |
+| --- | --- | --- | --- |
+| `EXP-NNN-*.md` | `id`、`title`、`date`、`status`、`tasks`、`variant`、`git_commit` | `status`：`proposed \| running \| adopted \| partial \| rejected \| superseded` | `baseline_ref`、`hardware`、`tags` |
+| `PM-NNN-*.md` | `id`、`title`、`date`、`status`、`severity`、`tasks` | `status`：`open \| mitigated \| resolved \| wontfix`<br>`severity`：`high \| medium \| low` | `updated`、`git_commit`、`tags` |
+| `ADR-NNN-*.md` | `id`、`title`、`date`、`status` | `status`：`proposed \| accepted \| deprecated \| superseded` | `deciders` |
 
 ## 4. 安全与脱敏规范
 

@@ -1,39 +1,39 @@
 # ChromBERT Engineering Handbook
 
-本手册汇总围绕 ChromBERT 染色质调控基础模型开展的架构剖析、统一评测方法、性能优化实验、故障排障记录与工程规范，提供可直接复用的命令、源码定位与实测证据，支撑模型训练、微调、推理与轻量化迭代。手册同步收录已验证有效的改进与未达预期的尝试，明确记录方案取舍依据与适用边界。
+本手册汇总围绕 ChromBERT 染色质调控基础模型开展的架构剖析、统一评测方法、性能优化实验、故障排障记录与工程规范，为模型训练、微调、推理与轻量化迭代提供可复现的工程参考。除已验证有效的改进外，手册同样留存失败尝试与边界案例，明确记录关键技术取舍及适用条件。
 
-当前参考基线为 Cistrome-Human-6K（hg38 / 1 kb，8 层 8 头，`d_model=768`，`d_ff=3072`，6,391 条轨道；上游固定提交 `1058900`，Benchmark 提交 `5bd890b`，单卡 `NVIDIA A100-PCIE-40GB`）。五项下游任务的端到端性能与资源总表见[统一 Benchmark 评测体系](./benchmark.md#1-原版基线总览)。
+当前参考基线为人类 hg38 1 kb 分辨率的 6K 轨道预训练模型（8 层 Transformer，6,391 条染色质调控轨道），五项下游任务的原版基准耗时、显存与质量指标统一在单卡 A100 上完成评测，汇总于[统一 Benchmark 评测体系](./benchmark.md#1-原版基线总览)。
 
 ## 目录
 
 ### Part 1. 环境与快速上手
 
-- [onboarding](./onboarding.md) - 容器环境规格、`$BENCHMARK_WORKSPACE` 目录契约、常用命令速查与实验运行规范
+- [onboarding](./onboarding.md) - 实验容器环境、共享工作区目录约定、常用运行命令与日常安全规范
 
 ### Part 2. 模型架构与统一评测
 
-- [architecture](./architecture.md) - Cistrome-Human-6K 输入表征、张量维度流、核心模块源码索引与 `variants.py` 运行时注入机制
-- [benchmark](./benchmark.md) - 五任务原版基线总览、端到端计时/显存/Profiler 测量口径与数据防泄漏划分审计
+- [architecture](./architecture.md) - 模型输入表征、张量维度流向、核心源码定位与运行时变体注入机制
+- [benchmark](./benchmark.md) - 五项下游任务的原版基线、参数总表、防泄漏审计与 Profiler 剖析指南
 
 ### Part 3. 性能分析与优化实验
 
 - [experiments/](./experiments/README.md) - 算子优化与消融实验索引及状态约定
-  - [EXP-001](./experiments/EXP-001-gelu-builtin.md) - **编码器 FFN 内置 tanh GELU 替换**：消除 9-kernel 逐元素读写与 `torch.pow(x, 3)` 隐式 FP32 升精度，BF16 训练提速 29.7%–34.1%、峰值显存减半
+  - [EXP-001](./experiments/EXP-001-gelu-builtin.md) - **编码器 FFN 内置 GELU 替换**：消除手写公式的多步逐元素读写与隐式 FP32 升精度，BF16 训练提速约 30%、峰值显存减半
 
 ### Part 4. 排障与失败复盘
 
 - [postmortems/](./postmortems/README.md) - 训练失活与故障诊断档案及实验前检查清单
-  - [PM-001](./postmortems/PM-001-gep-header-dead-relu.md) - **GEP 从头微调预测头 `Conv2d+ReLU` 失活**：定位 `GeneralHeader` 单通道卷积全负输出触发 dead ReLU 坍缩的逐层复跑、梯度与参数互换证据
+  - [PM-001](./postmortems/PM-001-gep-header-dead-relu.md) - **GEP 从头微调预测头失活**：定位单通道卷积输出全负触发 ReLU 死亡坍缩的逐层诊断与参数互换证据
 
 ### Part 5. 工程决策与演进路线
 
 - [decisions/](./decisions/README.md) - 关键工程不变量、技术选型权衡与重审触发条件
-  - [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) - **上游源码零修改与运行时变体注入**：通过 `ExitStack + patch` 隔离实验变体与上游参考实现
-- [roadmap](./roadmap.md) - ChromBERT-Lite 接入、GEP 失活修复、大 batch 推理、多窗口合批与架构消融计划
+  - [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) - **上游源码零修改与运行时注入**：在保持官方代码库洁净的前提下隔离实验变体与参考基线
+- [roadmap](./roadmap.md) - 轻量化模型接入、预测头失活修复、高吞吐推理与架构消融计划
 
 ### Part 6. 贡献与校验
 
-- [contributing/](./contributing/README.md) - 文件命名、元数据约定、证据分级标准、安全脱敏规则及实验/复盘/决策模板
+- [contributing/](./contributing/README.md) - 文档分层写作规范、命名与元数据约定、脱敏规则及记录模板
 
 ## 按任务速查
 

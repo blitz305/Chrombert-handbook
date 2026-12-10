@@ -6,7 +6,7 @@
 
 | 编号 | 日期 | 状态 | 决策主题 | 核心结论 |
 | --- | --- | --- | --- | --- |
-| [ADR-001](./ADR-001-runtime-patch-over-fork.md) | 2026-11-23 | `accepted` | 上游源码零修改与实验变体管理 | 不直接改 `chrombert/`，全部算子与精度实验经 `benchmarks/variants.py` 运行时注入 |
+| [ADR-001](./ADR-001-runtime-patch-over-fork.md) | 2026-11-23 | `accepted` | 上游源码零修改与实验变体管理 | 保持上游模型包零修改，所有算子与精度实验均通过评测运行时注入切换 |
 
 
 > 导航：[返回总目录](../README.md) · 首条决策：[ADR-001](./ADR-001-runtime-patch-over-fork.md) · 协作规范：[contributing/](../contributing/README.md)

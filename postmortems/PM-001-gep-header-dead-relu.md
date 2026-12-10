@@ -12,7 +12,7 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
 
 # PM-001：GEP 从头微调预测头 `Conv2d+ReLU` 失活（dead ReLU 坍缩）
 
-> **TL;DR**：从官方预训练权重 `hg38_6k_1kb_pretrain.ckpt` 从头微调 GEP（默认 `gep_zero_inflation=False`，使用 `GeneralHeader`）时，在全量（`gep-all`）与 20% 抽样（`gep-sampled`）及多个算子变体下均坍缩为近常数输出。逐层复跑与参数互换实验已将失活位置精确锁定在 `GeneralHeader` 的 `nn.Conv2d(1, 1, (1, 768))` → `nn.ReLU()`（所有 768 个特征全落负半轴导致梯度归零），且已排除数据标签与手写 GELU 两项假设；具体触发失活的训练步区间及最佳修复超参尚待验证。
+> **TL;DR**：使用官方预训练权重从头微调 GEP 时，在全量、抽样及内置 GELU 变体下均坍缩为近常数输出。逐层复跑与参数互换已将失活卡点锁定在通用预测头的单通道卷积加 ReLU 层（所有 768 通道输出全部落入负半轴导致梯度归零），并排除数据标签与手写 GELU 两项假设；具体触发失活的训练步区间及最佳修复超参尚待验证。
 
 ## 1. 现象与影响范围
 
@@ -24,11 +24,15 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
 
 在 `gep-sampled` 误差拆解中，两版误差主要集中在明显上调（`label > 1`，19 基因，RMSE ~`2.054`，占总平方误差 `49.1%`）与明显下调组（`label < −1`，19 基因，RMSE ~`1.358`，占 `21.5%`）。
 
-## 2. 失活层源码解剖（`[源码实证]`）
+## 2. 失活层源码解剖
 
-在 `chrombert/finetune/model/gep_ft_model.py:L33-L50` 中，当前默认配置 `gep_zero_inflation=False`，因此 `ChromBERTGEP` 实例化的是 `GeneralHeader`（`chrombert/finetune/model/utils/general_header.py:L20-L42`）：
+当前默认配置关闭零膨胀分支，因此 GEP 模型直接复用通用预测头；特征经两层残差块压缩为 768 通道后，只通过一个核大小为全通道宽度的单通道卷积并紧接普通 ReLU 激活。一旦卷积层对所有基因的 768 个特征全部输出负值，ReLU 就会将表示抹平为零向量（后续线性层只能输出常数偏置），并彻底切断反向梯度：
 
 ```text
+# 源码位置：
+#   chrombert/finetune/model/gep_ft_model.py:L33-L50 (gep_zero_inflation=False → GeneralHeader)
+#   chrombert/finetune/model/utils/general_header.py:L20-L42
+
 [B, 6391, 768] (PoolFlankWindow 输出)
   → CistromeEmbeddingManager → [B, F, 768] → permute → [B, 768, F]
   → res1(F → 1024) → res2(1024 → 768) → unsqueeze → [B, 1, 768, 768]
@@ -37,15 +41,13 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
   → view [B, 768] → res3(768 → 256) → fc(256 → 1)
 ```
 
-一旦 `Conv2d(1, 1, (1, 768))` 对所有输入基因的 768 个特征都输出负值，`nn.ReLU()` 不仅把不同基因的表示全部抹平为零向量（后续 `res3 + fc` 只能输出仅由偏置决定的常数），同时彻底切断向 `Conv2d` 及前方残差块/编码器的全部反向梯度。
+## 3. 诊断过程与硬证据
 
-## 3. 诊断过程与硬证据（`[实验验证]`）
-
-1. **A100 逐层复跑（31 个基因，全量 checkpoint）**：逐条复现预测结果，在 `GeneralHeader.activation` 入口处采集的 `31 × 768` 个卷积输出值**全部为负**，范围 **`−2.841` 至 `−0.696`**，正值个数为 `0`。
-2. **AdamW 优化器状态检查**：全量 checkpoint 中 `conv.weight` 的二阶矩 `exp_avg_sq` 仍非零，但一阶矩 `exp_avg` 最大绝对值已衰减至 **`5.6 × 10^-45`**——证明训练早期曾收到过有效梯度，随后进入全负死区并停止更新。
+1. **A100 逐层复跑（31 个基因，全量 checkpoint）**：逐条复现预测结果，在卷积激活入口处采集的 `31 × 768` 个输出值**全部为负**（范围 `−2.841` 至 `−0.696`），正值个数为 `0`。
+2. **AdamW 优化器状态检查**：全量权重中卷积层的二阶矩（`exp_avg_sq`）仍非零，但一阶矩（`exp_avg`）最大绝对值已衰减至 **`5.6 × 10^-45`**——证明训练早期曾收到过有效梯度，随后进入全负死区并停止更新。
 3. **同一历史单批反向梯度测试**：
-   - 原版 `ReLU`：`conv.weight` 梯度范数 = **`0`**，`res1` 线性层梯度范数 = **`0`**。
-   - 仅将 `activation` 临时替换为 `LeakyReLU(0.01)`：`conv.weight` 梯度范数立刻恢复至 **`0.0683`**，`res1` 梯度范数恢复至 **`0.0923`**。
+   - 原版 ReLU：卷积层与前方残差块的梯度范数均等于 **`0`**。
+   - 仅将激活临时替换为 `LeakyReLU(0.01)`：卷积层梯度范数立刻恢复至 **`0.0683`**，前方残差块梯度范数恢复至 **`0.0923`**。
 4. **11 个基因上的参数互换实验**（对比全量坍缩 checkpoint 与官方可用 checkpoint `gep_fibroblast_to_myoblast.ckpt`）：
 
 | 卷积前特征来源 | `Conv2d` 权重来源 | 每个基因的卷积正值数 | 结论 |
@@ -55,7 +57,7 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
 | 官方微调 checkpoint | 历史全量 checkpoint | **691–743** | 历史卷积对官方特征未全负 |
 | 官方微调 checkpoint | 官方微调 checkpoint | **5–11** | 正常工作的稀疏激活 |
 
-5. **训练前缀追踪（`seed 55`，`gep_training_diagnosis_20261123`）**：从预训练权重重跑全量前 512 批期间未观测到整批正值比例归零，说明失活发生在更靠后的训练阶段或由特定学习率/数据批次组合诱发。
+5. **训练前缀追踪（`seed 55`）**：从预训练权重重跑全量前 512 批期间未观测到整批正值比例归零（归档记录 `gep_training_diagnosis_20261123`），说明失活发生在更靠后的训练阶段或由特定学习率与数据批次组合诱发。
 
 ## 4. 已排除的假设
 
