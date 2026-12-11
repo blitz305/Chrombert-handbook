@@ -19,6 +19,7 @@
 
 - [experiments/](./experiments/README.md) - 算子优化与消融实验索引及状态约定
   - [EXP-001](./experiments/EXP-001-gelu-builtin.md) - **编码器 FFN 内置 GELU 替换**：消除手写公式的多步逐元素读写与隐式 FP32 升精度，BF16 训练提速约 30%、峰值显存减半
+  - [EXP-002](./experiments/EXP-002-layernorm-builtin.md) - **内置 LayerNorm 单因素替换**，五项任务提速，eQTL AUROC 下降 7.52 个百分点
 
 ### Part 4. 排障与失败复盘
 
@@ -39,11 +40,11 @@
 
 | 下游任务 | 任务定义与防泄漏审计 | 相关实验（EXP） | 已知问题与复盘（PM） | 相关决策（ADR） |
 | --- | --- | --- | --- | --- |
-| **GEP** | [benchmark §4.1](./benchmark.md#41-gep--成纤维细胞到成肌细胞的表达变化) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) | [PM-001](./postmortems/PM-001-gep-header-dead-relu.md)（预测头坍缩） | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
-| **EZH2** | [benchmark §4.2](./benchmark.md#42-ezh2--ezh2-结合位点的-h3k27me3-分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
-| **Cistrome** | [benchmark §4.3](./benchmark.md#43-cistrome--maz--k562-结合信号补全) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
-| **eQTL** | [benchmark §4.4](./benchmark.md#44-eqtl--肺组织变异分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
-| **STARR-seq** | [benchmark §4.5](./benchmark.md#45-starr-seq--ep300crebbp-扰动调控活性预测) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **GEP** | [benchmark §4.1](./benchmark.md#41-gep--成纤维细胞到成肌细胞的表达变化) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | [PM-001](./postmortems/PM-001-gep-header-dead-relu.md)（预测头坍缩） | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **EZH2** | [benchmark §4.2](./benchmark.md#42-ezh2--ezh2-结合位点的-h3k27me3-分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **Cistrome** | [benchmark §4.3](./benchmark.md#43-cistrome--maz--k562-结合信号补全) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **eQTL** | [benchmark §4.4](./benchmark.md#44-eqtl--肺组织变异分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **STARR-seq** | [benchmark §4.5](./benchmark.md#45-starr-seq--ep300crebbp-扰动调控活性预测) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 
 > 本地多条件检索示例：`python3 scripts/search_handbook.py --task gep --status open` 或 `python3 scripts/search_handbook.py 显存 总体方差`
 

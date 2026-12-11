@@ -17,6 +17,7 @@
 | 编号 | 日期 | 变体 | 覆盖任务 | 状态 | 核心结论 | 代码提交 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [EXP-001](./EXP-001-gelu-builtin.md) | 2026-11-20–27 | `gelu-builtin` | 全部 5 项 | `adopted` | BF16 微调训练耗时 −29.7%–34.1%、峰值显存 −47.6%–51.1%，推理 −10.3%–18.8%，预测质量稳定 | `ecd32b9` |
+| [EXP-002](./EXP-002-layernorm-builtin.md) | 2026-12-11 | `original-layernorm` | 全部 5 项 | `partial` | 训练耗时下降 6.3%–9.3%，推理耗时下降 5.7%–9.1%，eQTL AUROC 下降 7.52 个百分点 | `5bd890b`、`171f049` |
 
 
 > 导航：[返回总目录](../README.md) · 首篇实验：[EXP-001](./EXP-001-gelu-builtin.md) · 故障复盘：[postmortems/](../postmortems/README.md)
