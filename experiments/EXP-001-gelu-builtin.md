@@ -3,7 +3,7 @@ id: EXP-001
 title: 编码器 FFN 内置 tanh GELU 算子替换（gelu-builtin）
 date: 2026-11-27
 status: adopted
-tasks: [gep-sampled, ezh2, cistrome-sampled, eqtl, starr]
+tasks: [gep, ezh2, cistrome, eqtl, starr]
 variant: gelu-builtin
 baseline_ref: original
 git_commit: ecd32b9
@@ -42,9 +42,9 @@ torch.nn.GELU(approximate="tanh")
 
 | 任务 | 训练耗时（s） | 推理耗时（s） | 训练峰值已分配显存（GiB） | 推理峰值已分配显存（GiB） | 核心运行归档（`original` / `gelu-builtin`） |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **GEP**（`gep-sampled`） | 2,325.46 → **1,567.19**（−32.6%） | 178.83 → **154.33**（−13.7%）<br>固定权重：228.33 → **200.71**（−12.1%） | 16.678 → **8.651**（−48.1%） | 1.228 → **1.027**（−16.4%） | `official_gep-sampled_20261125_111708_hva0d_1t`<br>`official_gep-sampled_gelu-builtin_20261125_120944_8dgzdyjx` |
+| **GEP**（`gep`，20% 抽样） | 2,325.46 → **1,567.19**（−32.6%） | 178.83 → **154.33**（−13.7%）<br>固定权重：228.33 → **200.71**（−12.1%） | 16.678 → **8.651**（−48.1%） | 1.228 → **1.027**（−16.4%） | `official_gep-sampled_20261125_111708_hva0d_1t`<br>`official_gep-sampled_gelu-builtin_20261125_120944_8dgzdyjx` |
 | **EZH2** | 578.82 → **407.15**（−29.7%） | 62.35 → **53.95**（−13.5%） | 8.773 → **4.290**（−51.1%） | 0.581 → **0.439**（−24.4%） | `official_ezh2_20261123_151649_crzotig2`<br>`official_ezh2_gelu-builtin_20261123_154830_xlybljxo` |
-| **Cistrome**（`cistrome-sampled`） | — | 5,409.77 → **4,390.26**（−18.8%） | — | 0.326 → **0.251**（−22.8%） | `official_cistrome-sampled_20261120_150336_w2npyhs5`<br>`official_cistrome-sampled_gelu-builtin_20261123_162005_1ut2tzly` |
+| **Cistrome**（`cistrome`，25 万抽样） | — | 5,409.77 → **4,390.26**（−18.8%） | — | 0.326 → **0.251**（−22.8%） | `official_cistrome-sampled_20261120_150336_w2npyhs5`<br>`official_cistrome-sampled_gelu-builtin_20261123_162005_1ut2tzly` |
 | **eQTL**（独占复测） | 323.31 → **289.08**（−10.6%） | 19.28 → **17.29**（−10.3%） | 3.407 → **2.528**（−25.8%） | 1.423 → **1.130**（−20.6%） | `official_eqtl_20261123_135856_vwkkr6ji`<br>`official_eqtl_gelu-builtin_20261123_173432_9kx0gw_8` |
 | **STARR-seq** | 2,014.53 → **1,327.86**（−34.1%） | 16.29 → **14.30**（−12.2%） | 4.925 → **2.580**（−47.6%） | 0.503 → **0.350**（−30.4%） | `official_starr_20261123_140910_743dcwli`<br>`official_starr_gelu-builtin_20261123_155727_pzsvson4` |
 

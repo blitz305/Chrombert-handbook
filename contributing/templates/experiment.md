@@ -4,7 +4,7 @@ title: <简短清晰的实验标题>
 date: YYYY-MM-DD
 author: <姓名或 GitHub ID>
 status: proposed
-tasks: [gep-sampled, ezh2, cistrome-sampled, eqtl, starr]
+tasks: [gep, ezh2, cistrome, eqtl, starr]
 variant: <benchmarks/variants.py 中注册的变体名>
 baseline_ref: <对照基线 run_id 或 EXP 编号>
 git_commit: <短哈希>

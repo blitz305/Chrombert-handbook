@@ -33,12 +33,12 @@
 | 任务 | 论文输入与预测目标 | 代码实现入口 | Benchmark 状态 |
 | --- | --- | --- | --- |
 | **1. Hi-C 补全** | 5 kb Hi-C 插值 + 区域 TRN 相似度 + 距离衰减 `(1+Dg)^(-0.75)` → 1 kb Micro-C 矩阵 | 论文描述 3 层 `13×13` 2D CNN；上游仓库未见专用训练入口 | 未接入（待补充实现） |
-| **2. Cistrome 补全** | 目标因子 + 细胞 DNase/RNA prompt + 区间向量 → 结合概率 | `prompt_ft_model.py` / `chrombert_imputation.py` | **已接入**（`cistrome`, `cistrome-sampled`） |
-| **3. eQTL 精细定位** | ChromBERT 1 kb 区间表征 + 冻结 DNABERT-2 替代等位序列 → 变异二分类 | `ChromBERTPromptDNA`（`prompt_dna_model.py`） | **已接入**（`eqtl`, `eqtl-official`） |
+| **2. Cistrome 补全** | 目标因子 + 细胞 DNase/RNA prompt + 区间向量 → 结合概率 | `prompt_ft_model.py` / `chrombert_imputation.py` | **已接入**（`cistrome`） |
+| **3. eQTL 精细定位** | ChromBERT 1 kb 区间表征 + 冻结 DNABERT-2 替代等位序列 → 变异二分类 | `ChromBERTPromptDNA`（`prompt_dna_model.py`） | **已接入**（`eqtl`） |
 | **4. 野生型增强子活性** | HCT116 单区间去除组蛋白/可及性轨道 → STARR-seq 连续活性 | `general_ft_model.py`（`kind="regression"`） | 未单独拆出（与任务 5 共享框架） |
 | **5. STARR-seq 扰动效应** | 野生型与 EP300/CREBBP 置零扰动两路输入，以差值预测调控效应 | `general_ft_model.py` + `perturbation=True` | **已接入**（`starr`） |
 | **6. EZH2 分类** | EZH2 结合区间移除 203 条 H3K27me3 轨道 → 经典/非经典二分类 | `general_ft_model.py` + `ignore="h3k27me3"` | **已接入**（`ezh2`） |
-| **7a. GEP 表达变化** | TSS 及左右各 4 个 1 kb 区间（共 9 窗口）max pooling → `log1p(TPM)` 差 | `ChromBERTGEP`（`gep_ft_model.py`）+ `PoolFlankWindow` | **已接入**（`gep-all`, `gep-sampled`, `gep`） |
+| **7a. GEP 表达变化** | TSS 及左右各 4 个 1 kb 区间（共 9 窗口）max pooling → `log1p(TPM)` 差 | `ChromBERTGEP`（`gep_ft_model.py`）+ `PoolFlankWindow` | **已接入**（`gep`） |
 | **7b. 染色质可及性变化** | 单 1 kb 区间回归两状态 `log2(1+signal)` 差值 | `general_ft_model.py` | 未接入（低优先） |
 
 ## 3. 端到端张量维度流

@@ -108,7 +108,7 @@ PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 | `result/split_manifest.json` | 数据来源、样本计数、重叠审计及划分 SHA-256（eQTL / STARR-seq 等） |
 | `result/splits/` | 持久化保存的训练/验证/测试划分清单 |
 | `result/test_predictions.csv` | 逐样本测试预测值与真实标签 |
-| `result/regulator_rankings.csv` | 可解释性因子排名（`ezh2`、`gep-all`、`gep-sampled`） |
+| `result/regulator_rankings.csv` | 可解释性因子排名（`ezh2`、`gep`） |
 | `result/check.json` | 独立复算验收结果（逐行匹配检查 + `1e-6` 容差核验） |
 | `result/*_trace.json` / `*_operators.txt` | Profiler 模式产出的时间线与算子统计（仅 `profile` / `profile-only`） |
 

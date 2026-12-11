@@ -5,7 +5,7 @@ date: 2026-11-23
 updated: 2026-11-27
 status: open
 severity: high
-tasks: [gep-all, gep-sampled]
+tasks: [gep]
 git_commit: 5bd890b
 tags: [collapse, dead-relu, general-header, gep, finetune]
 ---
@@ -18,11 +18,11 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
 
 | 运行条件 | 样本规模 | 观察到的坍缩输出 | 预测指标与验收状态 |
 | --- | --- | --- | --- |
-| `gep-all`（`original`，profile） | 1,965 测试基因 | **1,964 / 1,965** 基因预测完全相同（`−0.01154963`），末尾单样本批相差 `1.49 × 10^-8` | 第 1/2 轮验证 Pearson `0.000951 / −0.000643`；测试 Pearson `−0.008034`，CSV 与 TorchMetrics 差 `1.02 × 10^-5 > 10^-6` 验收失败 |
-| `gep-sampled`（`original`） | 393 测试基因 | **392 / 393** 基因输出常数 `−0.0183361210`（极差 `1.86 × 10^-8`），仅末尾 `ENSG00000176678` 略偏 | 测试 RMSE `0.644445`（劣于训练集均值参照 `0.644387`），R² `−0.000265`，验收未通过 |
-| `gep-sampled`（`gelu-builtin`） | 393 测试基因 | **392 / 393** 基因输出常数 `−0.0179981701`（极差 `1.12 × 10^-8`） | 测试 RMSE `0.644439`，R² `−0.000248`，验收未通过 |
+| 历史全量划分（`original`，profile） | 1,965 测试基因 | **1,964 / 1,965** 基因预测完全相同（`−0.01154963`），末尾单样本批相差 `1.49 × 10^-8` | 第 1/2 轮验证 Pearson `0.000951 / −0.000643`；测试 Pearson `−0.008034`，CSV 与 TorchMetrics 差 `1.02 × 10^-5 > 10^-6` 验收失败 |
+| 20% 分层抽样（现 `gep`，`original`） | 393 测试基因 | **392 / 393** 基因输出常数 `−0.0183361210`（极差 `1.86 × 10^-8`），仅末尾 `ENSG00000176678` 略偏 | 测试 RMSE `0.644445`（劣于训练集均值参照 `0.644387`），R² `−0.000265`，验收未通过 |
+| 20% 分层抽样（现 `gep`，`gelu-builtin`） | 393 测试基因 | **392 / 393** 基因输出常数 `−0.0179981701`（极差 `1.12 × 10^-8`） | 测试 RMSE `0.644439`，R² `−0.000248`，验收未通过 |
 
-在 `gep-sampled` 误差拆解中，两版误差主要集中在明显上调（`label > 1`，19 基因，RMSE ~`2.054`，占总平方误差 `49.1%`）与明显下调组（`label < −1`，19 基因，RMSE ~`1.358`，占 `21.5%`）。
+在 20% 抽样测试集（393 基因）误差拆解中，两版误差主要集中在明显上调（`label > 1`，19 基因，RMSE ~`2.054`，占总平方误差 `49.1%`）与明显下调组（`label < −1`，19 基因，RMSE ~`1.358`，占 `21.5%`）。
 
 ## 2. 失活层源码解剖
 
@@ -67,7 +67,7 @@ tags: [collapse, dead-relu, general-header, gep, finetune]
 ## 5. 当前规避与后续根治计划
 
 - **当前规避**：GEP 算子加速与数值精度对照统一在固定 512 基因清单上使用官方微调权重 `gep_fibroblast_to_myoblast.ckpt` 评估推理；从头微调仅用于验证训练阶段耗时与显存占用，**不引用坍缩模型的因子排名作生物学结论**。
-- **根治验证计划（见 [Roadmap P0](../roadmap.md)）**：在 `gep-sampled` 上记录全轮 `conv` 输出正值比例轨迹，单变量对照 `LeakyReLU(0.01)` / `GELU` 替换 `GeneralHeader.activation`、降低 `lr` / 调整 warmup，以及对比 `gep_zero_inflation=True`（`GepHeader`）。
+- **根治验证计划（见 [Roadmap P0](../roadmap.md)）**：在 `gep` 上记录全轮 `conv` 输出正值比例轨迹，单变量对照 `LeakyReLU(0.01)` / `GELU` 替换 `GeneralHeader.activation`、降低 `lr` / 调整 warmup，以及对比 `gep_zero_inflation=True`（`GepHeader`）。
 
 
 > 导航：[返回总目录](../README.md) · [postmortems/](./README.md) · 工程决策：[decisions/](../decisions/README.md)
