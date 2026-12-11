@@ -47,7 +47,7 @@
 python3 scripts/check_handbook.py
 ```
 
-脚本退出码为 `0` 后再执行 `git commit` 或发起 Pull Request。
+脚本退出码为 `0` 后，在独立分支或个人 Fork 仓库提交并发起 Pull Request（多人并行新增记录时，按合并进 `main` 前的最新编号顺延以避免撞号）。
 
 ## 6. 本地检索与 Git 门禁配置
 

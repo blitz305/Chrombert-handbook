@@ -81,30 +81,23 @@ flowchart LR
 
 ## 5. 运行时变体注入机制
 
-为了在不修改上游模型源码的前提下受控对比算子与精度策略（参见 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），Benchmark 框架在每次任务运行上下文内通过运行时打补丁的方式临时替换目标类，任务正常结束或异常退出时自动还原原类；替换后的归一化模块严格保留原版权重键名，从而可直接加载官方预训练与任务权重。
+评测框架已将所有任务的训练、推理与可解释性提取统一固定在 BF16 混合精度下执行；运行时变体机制只聚焦于 ChromBERT 基础模型自身的算子与局部模块改造——在任务运行上下文内临时替换目标类并在退出时自动还原，同时完整保留原版参数键名以直接加载官方权重（设计依据参见 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)）。
 
 ### 运行时注入挂载点
 
 | 替换维度 | 上游挂载目标 | 注入实现 / 上下文 | 权重兼容约定 |
 | --- | --- | --- | --- |
 | **GELU 激活** | `chrombert.base.utils.feed_forward.GELU` | `partial(torch.nn.GELU, approximate="tanh")` | 无可学习参数 |
-| **LayerNorm 归一化** | `chrombert.base.utils.sublayer.LayerNorm`<br>`chrombert.finetune.model.utils.residual_block.LayerNorm` | `BuiltinLayerNorm`（内部调用 `F.layer_norm`；未开 autocast 时显式将输入对齐参数精度） | 保留 `a_2`、`b_2` 键名与 `eps=1e-6`，100% 兼容官方 `state_dict` |
-| **TF32 矩阵乘** | 全局后端开关（`_tf32_matmul`） | `torch.set_float32_matmul_precision("high")` | 仅影响算子精度，不改权重 |
-| **BF16 混合精度** | 推理循环、eQTL 训练前向及可解释性提取（`autocast_context`） | `torch.autocast("cuda", dtype=torch.bfloat16)` | 仅透传前向计算精度 |
+| **LayerNorm 归一化** | `chrombert.base.utils.sublayer.LayerNorm`<br>`chrombert.finetune.model.utils.residual_block.LayerNorm` | `BuiltinLayerNorm`（将输入对齐 `a_2.dtype` 后调用 `F.layer_norm`） | 保留 `a_2`、`b_2` 键名与 `eps=1e-6`，100% 兼容官方 `state_dict` |
 
 ### 已注册变体清单
 
-| 变体名 | 内置 tanh GELU | 内置 `F.layer_norm` | TF32 矩阵乘 | BF16 `autocast` 透传 | 主要用途 / 状态 |
-| --- | :---: | :---: | :---: | :---: | --- |
-| `original` | — | — | — | — | 官方原版基线 |
-| `gelu-builtin` | ✓ | — | — | — | 第一阶段全量采纳方案（`--gelu builtin` 别名） |
-| `gelu-tf32` | ✓ | — | ✓ | — | TF32 矩阵乘对照变体 |
-| `gelu-bf16` | ✓ | — | — | ✓ | BF16 `autocast` 变体 |
-| `gelu-layernorm` | ✓ | ✓ | — | — | 内置 LayerNorm 变体 |
-| `gelu-tf32-layernorm` | ✓ | ✓ | ✓ | — | 组合对照预留 |
-| `gelu-bf16-layernorm` | ✓ | ✓ | — | ✓ | BF16 `autocast` + 内置 LayerNorm 组合变体 |
-| `original-bf16` | — | — | — | ✓ | 单因素对照预留（保留手写 GELU/LayerNorm） |
-| `original-layernorm` | — | ✓ | — | — | 单因素对照预留（仅替换 LayerNorm） |
+| 变体名 | 内置 tanh GELU | 内置 `F.layer_norm` | 主要用途 / 说明 |
+| --- | :---: | :---: | --- |
+| `original` | — | — | 官方原版模型基线（手写 GELU + 手写 LayerNorm） |
+| `gelu-builtin` | ✓ | — | 内置 tanh GELU 替换（`--gelu builtin` 为兼容别名，见 [EXP-001](./experiments/EXP-001-gelu-builtin.md)） |
+| `original-layernorm` | — | ✓ | 单因素对照：保留原版 GELU，仅替换为内置 `F.layer_norm` |
+| `gelu-layernorm` | ✓ | ✓ | 组合对照：内置 tanh GELU + 内置 `F.layer_norm` |
 
 
 > 导航：[返回总目录](./README.md) · 上一章：[onboarding](./onboarding.md) · 下一章：[benchmark](./benchmark.md)

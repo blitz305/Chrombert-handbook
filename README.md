@@ -8,7 +8,7 @@
 
 ### Part 1. 环境与快速上手
 
-- [onboarding](./onboarding.md) - 实验容器环境、共享工作区目录约定、常用运行命令与日常安全规范
+- [onboarding](./onboarding.md) - 实验容器环境、共享工作区约定、常用命令与模型改造上手流程
 
 ### Part 2. 模型架构与统一评测
 

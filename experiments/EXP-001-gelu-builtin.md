@@ -121,7 +121,7 @@ torch.nn.GELU(approximate="tanh")
 ## 4. 遗留瓶颈与下一步导向
 
 `EXP-001` 的跨任务 Profiler 随即暴露出两项新的共性瓶颈：
-1. **隐式 FP32 `ampere_sgemm` 断层**：GEP/EZH2 推理与 eQTL 全流程未开启 `autocast`，纯 FP32 矩阵乘占采样窗口 GPU 耗时的 **67.6%–73.5%**。
+1. **隐式 FP32 `ampere_sgemm` 断层**：GEP/EZH2 推理与 eQTL 全流程未开启 `autocast`，纯 FP32 矩阵乘占采样窗口 GPU 耗时的 **67.6%–73.5%**（注：本实验基于早期提交 `ecd32b9` 采集；后续提交 `171f049` 已在评测主干将全任务训练与推理统一固定为 BF16 混合精度）。
 2. **手写 7-kernel LayerNorm**：8 层编码器单次前向启动 112 次 `LayerNorm` kernel，占窗口 GPU 耗时的 **5.5%–21.0%**（Cistrome 推理中最高）。
 
 
