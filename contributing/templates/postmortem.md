@@ -7,7 +7,7 @@ status: open
 severity: high
 tasks: [task_name]
 git_commit: <相关提交短哈希>
-tags: [keyword1, keyword2]
+tags: [model, keyword1, keyword2]  # 按技术层级选填：infra / data / model / execution / evaluation
 ---
 
 # PM-NNN：<失败或踩坑标题>

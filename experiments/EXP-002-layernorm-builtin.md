@@ -8,7 +8,7 @@ variant: original-layernorm
 baseline_ref: original
 git_commit: [5bd890b, 171f049]
 hardware: 1x A100-PCIE-40GB
-tags: [layernorm, bf16, kernel-fusion, vram]
+tags: [operator, layernorm, bf16, kernel-fusion, vram]
 ---
 
 # EXP-002：内置 LayerNorm 单因素替换（`original-layernorm`）
@@ -33,7 +33,7 @@ EXP-001 的 Profiler 采样发现，8 层编码器在一次前向中执行 16 �
 | 归一化轴 | 输入的最后一维，编码器对每条轨道的 768 个特征独立计算 | 同左 |
 | 参数 | 缩放 `a_2`、偏移 `b_2`，`eps=1e-6` | 沿用参数键名及形状。调用内置算子前将输入 dtype 对齐至 `a_2.dtype` |
 
-**对照条件**　数据来自 `verified_results/<task>/<variant>/full/`。两边均关闭 Profiler，使用同种 A100 PCIe 40 GB 与上游模型提交 `1058900`，PyTorch 2.0.1、CUDA 11.7、FlashAttention 2.3.2、Lightning 2.0.4。逐任务核对了输入校验和与划分 CSV 的 SHA-256，两边均一致。GEP、EZH2 和 eQTL 的两次运行使用同一张物理卡，训练及推理使用 BF16 混合精度。Cistrome 和 STARR-seq 的归档来自两张同型号卡，推理以 BF16 权重运行。STARR-seq 的训练使用 BF16 AMP，原版全量配置未记录随机种子，变体记录为 42。 [统一 Benchmark](../benchmark.md#2-统一测量profiler-与验收口径)
+**对照条件**　数据来自 `verified_results/<task>/<variant>/full/`。两边均关闭 Profiler，使用同种 A100 PCIe 40 GB 与上游模型提交 `1058900`，PyTorch 2.0.1、CUDA 11.7、FlashAttention 2.3.2、Lightning 2.0.4。逐任务核对了输入校验和与划分 CSV 的 SHA-256，两边均一致。GEP、EZH2 和 eQTL 的两次运行使用同一张物理卡，训练及推理使用 BF16 混合精度。Cistrome 和 STARR-seq 的归档来自两张同型号卡，推理以 BF16 权重运行。STARR-seq 的训练使用 BF16 AMP，原版全量配置未记录随机种子，变体记录为 42。 [统一 Benchmark](../benchmark.md#2-统一测量与验收口径)
 
 **代码溯源**　按归档 `config.json` 的代码 SHA-256 核对，GEP、EZH2、eQTL 的原版基线匹配本地 `5bd890b`，变体匹配 `171f049`。Cistrome 和 STARR-seq 的变体匹配 `5bd890b`，其原版是更早的归档，以源运行编号和 `benchmark_code_sha256` 定位。三个同卡任务的 BF16 autocast 分别由旧版运行开关和新版默认路径启用。
 
@@ -47,7 +47,7 @@ EXP-001 的 Profiler 采样发现，8 层编码器在一次前向中执行 16 �
 | --- | ---: | ---: | ---: | ---: |
 | **GEP**（20% 分层抽样） | 2,334.53 → **2,172.95**（−6.9%） | 82.35 → **77.02**（−6.5%） | 16.678 → **15.856**（−4.9%） | 0.9746 → 0.9754（+0.1%） |
 | **EZH2** | 587.47 → **545.93**（−7.1%） | 34.46 → **31.31**（−9.1%） | 8.773 → **8.419**（−4.0%） | 0.5561 → 0.5551（−0.2%） |
-| **Cistrome**（25 万区间） | — | 5,409.77 → **5,101.29**（−5.7%） | — | 0.3255 → 0.3255（0.0%） |
+| **Cistrome 结合信号补全**（25 万区间） | — | 5,409.77 → **5,101.29**（−5.7%） | — | 0.3255 → 0.3255（0.0%） |
 | **eQTL** | 190.53 → **172.80**（−9.3%） | 11.97 → **10.93**（−8.7%） | 3.225 → **3.133**（−2.9%） | 1.5485 → 1.5433（−0.3%） |
 | **STARR-seq** | 2,014.53 → **1,886.75**（−6.3%） | 16.29 → **14.96**（−8.2%） | 4.925 → **4.734**（−3.9%） | 0.5025 → 0.5036（+0.2%） |
 
@@ -61,7 +61,7 @@ eQTL 的训练耗时相对降幅最大（9.3%），GEP 的训练显存绝对减�
 | --- | --- | --- | --- |
 | **GEP** | 393 个从头微调的测试基因 | RMSE `0.644434 → 0.644434`，R² `−0.000232 → −0.000232` | 两版 393 条预测逐项相等，其中 392 条为同一数值，预测头仍呈近常数输出 |
 | **EZH2** | 1,101 个测试区间 | AUROC `0.85874 → 0.85641`，AUPRC `0.84498 → 0.84158` | 0.5 阈值下 17 条分类翻转。经典组、非经典组 Top 10 分别重合 10/10、8/10 |
-| **Cistrome** | 250,000 个固定测试区间 | AUROC `0.988643 → 0.988661`，AUPRC `0.732746 → 0.732975` | 179,049 条概率逐项相等（71.62%），平均绝对差 `0.000125` |
+| **Cistrome 结合信号补全** | 250,000 个固定测试区间 | AUROC `0.988643 → 0.988661`，AUPRC `0.732746 → 0.732975` | 179,049 条概率逐项相等（71.62%），平均绝对差 `0.000125` |
 | **eQTL** | 305 条区间隔离测试变异 | AUROC `0.89288 → 0.81764`，AUPRC `0.88713 → 0.80476` | 0.5 阈值下 47 条分类翻转，平均概率绝对差 `0.15454` |
 | **STARR-seq** | 721 个成对测试位点 | 扰动差值 Pearson `0.44640 → 0.41911`，RMSE `0.54244 → 0.54035` | 扰动效应的线性相关下降，点预测误差略降 |
 
@@ -75,7 +75,7 @@ GEP 的数值验收确认了结果可以复算。两版从头微调都延续了 
 | --- | --- | --- |
 | GEP | `official_gep-sampled_original-bf16_20261130_122301_kkb7p3pm` | `official_gep_original-layernorm_20261211_150250_8vk694my` |
 | EZH2 | `official_ezh2_original-bf16_20261130_112801_beeq8pjk` | `official_ezh2_original-layernorm_20261211_141501_6zpj7ggz` |
-| Cistrome | `official_cistrome-sampled_20261120_150336_w2npyhs5` | `official_cistrome-sampled_original-layernorm_20261130_135214_cscsn4eh` |
+| Cistrome 结合信号补全 | `official_cistrome-sampled_20261120_150336_w2npyhs5` | `official_cistrome-sampled_original-layernorm_20261130_135214_cscsn4eh` |
 | eQTL | `official_eqtl_original-bf16_20261130_111812_s7v8mfen` | `official_eqtl_original-layernorm_20261211_140004_givgsqe0` |
 | STARR-seq | `official_starr_20261123_140910_743dcwli` | `official_starr_original-layernorm_20261130_115101_xker17_q` |
 
@@ -100,4 +100,4 @@ Profiler 源运行编号为 `official_ezh2_profile-only_original-bf16_20261130_1
 
 本批次的算子证据支持减少 kernel 启动和逐元素计算开销，五项归档的端到端耗时也都下降。eQTL 同时观察到 **7.52 个百分点的 AUROC 降幅**，因此当前保留 `original-layernorm` 作专项验证。待在同一评测提交下用多个种子重复 eQTL 微调，并补同权重推理对照，判断质量差异主要来自推理数值路径还是训练过程。Cistrome 和 STARR-seq 的收益引用时应保留跨卡口径，STARR-seq 的质量差异还需在固定种子的对照下复核。
 
-> 导航　[返回总目录](../README.md) · [实验台账](./README.md) · [统一 Benchmark](../benchmark.md)
+> 导航：[返回总目录](../README.md) · [优化实验记录](./README.md) · [统一 Benchmark](../benchmark.md)

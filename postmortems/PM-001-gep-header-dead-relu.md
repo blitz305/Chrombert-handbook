@@ -7,7 +7,7 @@ status: open
 severity: high
 tasks: [gep]
 git_commit: 5bd890b
-tags: [collapse, dead-relu, general-header, gep, finetune]
+tags: [model, execution, collapse, dead-relu, general-header, gep, finetune]
 ---
 
 # PM-001：GEP 从头微调预测头 `Conv2d+ReLU` 失活（dead ReLU 坍缩）

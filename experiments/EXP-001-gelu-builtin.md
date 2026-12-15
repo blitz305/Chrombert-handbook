@@ -8,7 +8,7 @@ variant: gelu-builtin
 baseline_ref: original
 git_commit: ecd32b9
 hardware: 1x A100-PCIE-40GB
-tags: [gelu, kernel-fusion, bf16-mixed, vram, profiler]
+tags: [operator, gelu, kernel-fusion, bf16-mixed, vram, profiler]
 ---
 
 # EXP-001：编码器 FFN 内置 tanh GELU 算子替换（`gelu-builtin`）
@@ -44,7 +44,7 @@ torch.nn.GELU(approximate="tanh")
 | --- | ---: | ---: | ---: | ---: | --- |
 | **GEP**（`gep`，20% 抽样） | 2,325.46 → **1,567.19**（−32.6%） | 178.83 → **154.33**（−13.7%）<br>固定权重：228.33 → **200.71**（−12.1%） | 16.678 → **8.651**（−48.1%） | 1.228 → **1.027**（−16.4%） | `official_gep-sampled_20261125_111708_hva0d_1t`<br>`official_gep-sampled_gelu-builtin_20261125_120944_8dgzdyjx` |
 | **EZH2** | 578.82 → **407.15**（−29.7%） | 62.35 → **53.95**（−13.5%） | 8.773 → **4.290**（−51.1%） | 0.581 → **0.439**（−24.4%） | `official_ezh2_20261123_151649_crzotig2`<br>`official_ezh2_gelu-builtin_20261123_154830_xlybljxo` |
-| **Cistrome**（`cistrome`，25 万抽样） | — | 5,409.77 → **4,390.26**（−18.8%） | — | 0.326 → **0.251**（−22.8%） | `official_cistrome-sampled_20261120_150336_w2npyhs5`<br>`official_cistrome-sampled_gelu-builtin_20261123_162005_1ut2tzly` |
+| **Cistrome 结合信号补全**（`cistrome`，25 万抽样） | — | 5,409.77 → **4,390.26**（−18.8%） | — | 0.326 → **0.251**（−22.8%） | `official_cistrome-sampled_20261120_150336_w2npyhs5`<br>`official_cistrome-sampled_gelu-builtin_20261123_162005_1ut2tzly` |
 | **eQTL**（独占复测） | 323.31 → **289.08**（−10.6%） | 19.28 → **17.29**（−10.3%） | 3.407 → **2.528**（−25.8%） | 1.423 → **1.130**（−20.6%） | `official_eqtl_20261123_135856_vwkkr6ji`<br>`official_eqtl_gelu-builtin_20261123_173432_9kx0gw_8` |
 | **STARR-seq** | 2,014.53 → **1,327.86**（−34.1%） | 16.29 → **14.30**（−12.2%） | 4.925 → **2.580**（−47.6%） | 0.503 → **0.350**（−30.4%） | `official_starr_20261123_140910_743dcwli`<br>`official_starr_gelu-builtin_20261123_155727_pzsvson4` |
 
@@ -66,7 +66,7 @@ torch.nn.GELU(approximate="tanh")
 | --- | --- | --- | --- | --- |
 | **GEP** | 512 基因固定官方权重 | Pearson `0.43970 → 0.43995` | RMSE `0.65535 → 0.65525`；平均绝对差 `0.000579`（抽样从头微调两版均坍缩，见 [PM-001](../postmortems/PM-001-gep-header-dead-relu.md)） | 固定权重通过 / 微调坍缩 |
 | **EZH2** | 1,101 测试区间 | AUROC `0.85684 → 0.85890` | AUPRC `0.84507 → 0.84465`；经典组 Top 10 因子 **10/10 一致**（首位均为 `TET2`），非经典 Top 10 **7/10 一致**（首位均为 `FOXM1`） | 通过 |
-| **Cistrome** | 250,000 固定区间 | AUROC `0.988643 → 0.988641` | AUPRC `0.732746 → 0.732684`；**189,111 / 250,000（75.6%）** 区间概率逐位一致，平均绝对差 `0.000107` | 通过 |
+| **Cistrome 结合信号补全** | 250,000 固定区间 | AUROC `0.988643 → 0.988641` | AUPRC `0.732746 → 0.732684`；**189,111 / 250,000（75.6%）** 区间概率逐位一致，平均绝对差 `0.000107` | 通过 |
 | **eQTL** | 305 测试变异 | AUROC `0.81621 → 0.81746` | AUPRC `0.80267 → 0.79987`；303/305 判定一致；固定手写权重 64 变异 ABBA 交叉最大 logit 差 **`0`** | 通过 |
 | **STARR-seq** | 721 成对位点 | 扰动差值 Pearson `0.44640 → 0.45888` | 差值 RMSE `0.54244 → 0.53371`；注：野生型与扰动单路 Pearson 略降（`0.2590 → 0.2181`、`0.3915 → 0.3808`） | 通过 |
 

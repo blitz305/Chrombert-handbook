@@ -6,10 +6,11 @@
 
 | 文档类型 | 存放路径 | 命名规范 | 模板 |
 | --- | --- | --- | --- |
-| 实验台账 | `experiments/` | `EXP-NNN-<short-slug>.md`（顺序递增编号） | [experiment.md](./templates/experiment.md) |
+| 优化实验记录 | `experiments/` | `EXP-NNN-<short-slug>.md`（顺序递增编号） | [experiment.md](./templates/experiment.md) |
 | 失败/踩坑复盘 | `postmortems/` | `PM-NNN-<short-slug>.md` | [postmortem.md](./templates/postmortem.md) |
 | 工程决策记录 | `decisions/` | `ADR-NNN-<short-slug>.md` | [adr.md](./templates/adr.md) |
-| 顶层常青参考 | 仓库根目录 `*.md` | 优先在既有章节迭代，新增顶层章节需经 PR 评审 | — |
+| 通用工程知识 | `knowledge/` | `<topic-slug>.md`（按主题沉淀可迁移方法论） | — |
+| 顶层常青参考 | 仓库根目录 `*.md` | 优先在 `onboarding` / `development` / `architecture` / `benchmark` / `roadmap` 迭代，新增顶层章节需经 PR 评审 | — |
 
 每次新增 `EXP` / `PM` / `ADR` 文件后，须同步更新对应子目录的 `README.md` 索引表；如需调整全书路由，同步更新根目录 [README.md](../README.md)。
 
@@ -27,6 +28,24 @@
 | `EXP-NNN-*.md` | `id`、`title`、`date`、`status`、`tasks`、`variant`、`git_commit` | `status`：`proposed \| running \| adopted \| partial \| rejected \| superseded` | `baseline_ref`、`hardware`、`tags` |
 | `PM-NNN-*.md` | `id`、`title`、`date`、`status`、`severity`、`tasks` | `status`：`open \| mitigated \| resolved \| wontfix`<br>`severity`：`high \| medium \| low` | `updated`、`git_commit`、`tags` |
 | `ADR-NNN-*.md` | `id`、`title`、`date`、`status` | `status`：`proposed \| accepted \| deprecated \| superseded` | `deciders` |
+
+### 分类标签约定（`tags`）
+
+为便于在记录增多后快速按维度筛选，新增 `EXP` 与 `PM` 时须在 Frontmatter 的 `tags` 字段中包含至少一个标准分类标签，再补充具体技术关键词（如 `gelu`、`layernorm`、`dead-relu`、`vram`）：
+
+| 记录类型 | 分类维度 | 标准标签 | 适用范围 |
+| --- | --- | --- | --- |
+| **优化实验（`EXP`）** | 通用模型优化 | `operator` | 算子级优化：激活函数、归一化层、核函数融合、精度路径等 |
+| **优化实验（`EXP`）** | 通用模型优化 | `architecture` | 架构级优化：层数或轨道裁剪、轻量化结构、注意力机制改造等 |
+| **优化实验（`EXP`）** | 通用模型优化 | `training` | 训练与推理策略：学习率调度、批大小、并行化与显存管理等 |
+| **优化实验（`EXP`）** | 任务特异性优化 | `task-specific` | 仅面向特定下游任务的专用优化（配合 `tasks` 字段定位具体任务） |
+| **故障复盘（`PM`）** | 问题技术层级 | `infra` | 基础设施层：GPU 独占与队列、Docker 镜像、CUDA 与系统工具依赖 |
+| **故障复盘（`PM`）** | 问题技术层级 | `data` | 数据层：输入格式、坐标对齐、数据划分泄漏与预处理逻辑 |
+| **故障复盘（`PM`）** | 问题技术层级 | `model` | 模型层：算子数值稳定性、网络结构缺陷、参数初始化与激活失活 |
+| **故障复盘（`PM`）** | 问题技术层级 | `execution` | 执行层：训练循环、反向传播、推理流程与运行时注入机制 |
+| **故障复盘（`PM`）** | 问题技术层级 | `evaluation` | 评测层：指标复算、阈值口径、可解释性排名提取与验收校验 |
+
+上述标签可直接配合 `scripts/search_handbook.py --tag <tag>` 检索，无需额外配置。
 
 ## 4. 安全与脱敏规范
 
@@ -54,8 +73,9 @@ python3 scripts/check_handbook.py
 1. **多条件本地检索**：使用零依赖脚本 [`scripts/search_handbook.py`](../scripts/search_handbook.py) 按任务、状态、标签和中文关键词过滤：
 
 ```bash
-python3 scripts/search_handbook.py --task gep --status open
-python3 scripts/search_handbook.py --tag layernorm 总体方差
+python3 scripts/search_handbook.py --tag operator
+python3 scripts/search_handbook.py --tag model --status open
+python3 scripts/search_handbook.py --task gep 预测头
 ```
 
 2. **首次克隆后启用提交前门禁**：仓库内置 `.githooks/pre-commit`，每次 `git commit` 前自动运行 `check_handbook.py` 拦截断链、孤儿文档、未引用图件和敏感信息泄漏。首次克隆后执行一次即可启用：

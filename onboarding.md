@@ -1,42 +1,55 @@
 # 运行环境与快速上手
 
-本页记录 ChromBERT 评测与实验使用的服务器环境、共享工作区目录约定、常用运行与验收命令以及日常运行规范。
+本页记录 ChromBERT 评测使用的服务器与容器环境、生信依赖工具、共享工作区目录契约、常用运行命令及日常安全规范。如需新增算子优化变体或修改模型结构，请参阅[模型改造与接入指南](./development.md)。
 
 ## 本页目录
 
-- [1. 标准运行环境与硬件基线](#1-标准运行环境与硬件基线)
+- [1. 标准运行环境与依赖工具](#1-标准运行环境与依赖工具)
 - [2. 共享工作区目录契约](#2-共享工作区目录契约)
 - [3. 常用命令](#3-常用命令)
 - [4. 单次运行归档目录结构](#4-单次运行归档目录结构)
-- [5. 模型改造上手流程](#5-模型改造上手流程)
-- [6. 运行与安全规范](#6-运行与安全规范)
+- [5. 运行与安全规范](#5-运行与安全规范)
 
-## 1. 标准运行环境与硬件基线
+## 1. 标准运行环境与依赖工具
+
+### 1.1 硬件与容器基线
 
 | 项目 | 当前约定规格 |
 | --- | --- |
 | 运行主机 | 实验室 GPU 服务器（`zhanglab4`） |
 | 正式评测显卡 | `1× NVIDIA A100-PCIE-40GB`（单卡独占运行，禁止同卡混跑） |
 | 容器与软件栈 | 实验室固定 Docker 镜像：`PyTorch 2.0.1`、`CUDA 11.7`、`FlashAttention 2.3.2`、`Lightning 2.0.4` |
-| 任务附加工具 | `EZH2` 与 `Cistrome` 依赖 `BEDTools`；`check` 在宿主机缺依赖时自动借用 CPU 容器复核 |
 | 固定上游提交 | `10589002597a9ef06613ed41b6ee83e8dd565c25`（打包时由 Git 导出并记录） |
+| 独立复算回退 | 宿主机缺少科学计算依赖时，`check` 自动借用 CPU 容器复核指标 |
+
+### 1.2 生信与数据依赖工具
+
+除常规深度学习框架外，ChromBERT 的数据预处理、特征读取与结果导出依赖以下生物信息学与大规模矩阵工具：
+
+| 工具 / 库 | 形态 | 核心功能 | 在 ChromBERT 中的具体用途 |
+| --- | --- | --- | --- |
+| **BEDTools** | 命令行工具 | 对基因组区间（BED / Peak 文件）执行排序、合并与重叠交集运算 | 将实验窄峰文件与人类 1 kb 参考区间表做合并和交集对齐（`merge` / `intersect`），生成 EZH2、Cistrome 结合信号补全及染色质可及性等任务的监督标签 |
+| **pybbi**（`bbi`） | Python 库 | 按基因组坐标高效批量读取 BigWig / BigBed 连续信号轨道并计算区间均值 | 在染色质可及性变化等任务准备数据时，提取各 1 kb 参考区间的 DNase / ATAC BigWig 信号强度与全局均值 |
+| **pyBigWig**（含 `bioframe`） | Python 库 | 读取参考基因组染色体长度并读写标准 BigWig 信号轨道 | 在 Cistrome 结合信号补全脚本中，将全基因组 1 kb 预测结合概率导出为可直接可视化的 BigWig 文件 |
+| **pyfaidx** | Python 库 | 为大规模参考基因组 FASTA 建立轻量随机索引（`.fai`） | 在 eQTL 精细定位任务中，按变异坐标实时切片提取以变异为中心的 1,000 bp 参考与替代等位 DNA 序列 |
+| **h5py** | Python 库 | 对超大 HDF5 科学数据文件执行按索引随机切片读取 | 训练与推理时按样本编号按需读取约 13 GiB 的 6K 染色质信号矩阵及预计算嵌入缓存，避免整表载入内存 |
 
 ## 2. 共享工作区目录契约
 
-运行 Benchmark 前，在仓库根目录设置共享工作区环境变量（所有资产与运行包均以**只读**方式挂载进实验容器）：
+运行 Benchmark 前，在仓库根目录设置共享工作区环境变量（所有静态资产与运行包均以**只读**方式挂载进实验容器）：
 
 ```bash
 export BENCHMARK_WORKSPACE=/absolute/path/to/shared/chrombert
 ```
 
-| 子目录 | 用途与内容 |
-| --- | --- |
-| `$BENCHMARK_WORKSPACE/assets/hg38_1kb/` | 信号矩阵 HDF5（`hg38_6k_1kb.hdf5`，~12.75–13.40 GiB）<br>参考 BED 与轨道元数据<br>预训练与官方任务权重、`dnabert2-117m` 离线快照<br>UCSC `hg38ToHg19.over.chain.gz`、Cistrome 25 万抽样清单 `MAZ_K562_sample250k_ids.csv` |
-| `$BENCHMARK_WORKSPACE/cache/` | 从官方 `demo.tar.gz` 提取的中间输入缓存（如 `cache/official-gep/`、`cache/official-demo/`） |
-| `$BENCHMARK_WORKSPACE/bundles/` | 每次运行生成的不可变运行包（含导出的上游模型源码、配置与依赖校验） |
-| `$BENCHMARK_WORKSPACE/runs/benchmark/` | 每次运行的完整归档目录（配置、划分、预测、权重、Profiler trace、验收记录与日志） |
+| 子目录 | 来源 | 核心文件与格式 | 用途说明 |
+| --- | --- | --- | --- |
+| `$BENCHMARK_WORKSPACE/assets/hg38_1kb/` | 人工预置（只读） | `hg38_6k_1kb.hdf5`（HDF5，约 13 GiB）<br>`hg38_6k_1kb_region.bed`（BED）、`config/hg38_6k_meta.json`（JSON）、`config/hg38_6k_factors_list.txt`（TXT）<br>`checkpoint/*.ckpt`（PyTorch 权重）、`checkpoint/dnabert2-117m/`（离线模型目录）<br>`other/hg38.fa` 与 `.fai`（FASTA / 索引）、`config/hg38ToHg19.over.chain.gz`（Chain）<br>`demo/prompt_imputation/MAZ_K562_sample250k_ids.csv`（CSV） | 存放全部共享静态资产：1 kb 全基因组 6K 染色质信号矩阵、参考区间与调控因子元数据、预训练与官方任务权重、离线 DNABERT-2 权重、hg38 参考基因组、坐标转换链以及 Cistrome 结合信号补全的 25 万固定抽样清单 |
+| `$BENCHMARK_WORKSPACE/cache/` | 首次脚本提取 | `demo.tar.gz`（官方原始压缩包）<br>`official-gep/`、`official-demo/`（解包后的任务 CSV / BED 输入表） | 缓存官方演示数据包及解包生成的下游任务输入表；当资产目录未预置对应任务表时，通过一次性的提取脚本准备 |
+| `$BENCHMARK_WORKSPACE/bundles/` | 运行自动生成（只读归档） | 按次生成的不可变运行包目录（固定 Git 提交导出的 `chrombert/` 源码、`task.json`、官方 Notebook 快照与输入哈希清单） | 锁定单次评测的代码与输入版本并以只读方式挂载进容器，保证历史实验可随时精确复现 |
+| `$BENCHMARK_WORKSPACE/runs/benchmark/` | 运行自动生成 | 按 `<run_id>` 组织的结果目录（`run.log`、`exit_code` 及 `result/` 下的配置、划分、预测、权重、验收与 trace 文件） | 持久化归档每次评测与剖析的完整产物，具体文件说明见第 4 节 |
 
-如需首次从官方 `demo.tar.gz` 准备输入缓存，可按 `benchmarks/README.md` 执行提取与审计：
+如需首次从官方 `demo.tar.gz` 准备任务输入缓存，可执行以下命令提取并校验：
 
 ```bash
 python3 benchmarks/benchmark.py extract-gep "$BENCHMARK_WORKSPACE/cache/demo.tar.gz" \
@@ -112,26 +125,11 @@ PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 | `result/check.json` | 独立复算验收结果（逐行匹配检查 + `1e-6` 容差核验） |
 | `result/*_trace.json` / `*_operators.txt` | Profiler 模式产出的时间线与算子统计（仅 `profile` / `profile-only`） |
 
-## 5. 模型改造上手流程
-
-无论计划替换局部算子还是重构网络结构，都遵循同一套低侵入接入与闭环验证流程：
-
-1. **按改动幅度选定接入方式**：所有改造均保持上游模型源码目录零修改。仅替换局部激活函数、归一化层或预测头模块时，通过运行时变体注入接入；涉及增减编码器层数、裁剪轨道词表或重构网络拓扑时，通过独立模型来源接口注册。
-2. **先跑本地 CPU 契约单测**：提交 GPU 任务前，先执行一遍 CPU 回归测试，几秒内即可确认新变体的挂载、异常还原与评测接口未破坏既有契约。
-3. **小样本冒烟与同划分基线对照**：先用短跑模式或抽样任务验证前反向与预测导出畅通，再指定一份已验收的全 BF16 原版基线归档运行完整对照并执行自动复算验收；若发现耗时或显存异常，再用局部 Profiler 定位具体算子与存活张量。
-4. **无论成败归档入库**：经基准验证有效的改进新增实验台账，遇到训练坍缩、精度异常或环境踩坑新增排障复盘，确立长期工程边界时新增决策记录。
-
-| 改造类型 | 典型场景 | 代码接入位置 | 运行调用方式 |
-| --- | --- | --- | --- |
-| **局部算子 / 模块替换** | 替换激活函数、归一化层、预测头局部组件 | `benchmarks/variants.py`（继承 `ComparisonVariant` 并注册至 `VARIANTS`） | `--variant <新变体名> --from-run <original_基线目录>` |
-| **网络拓扑 / 词表重构** | 接入 4 层 3K 轻量化模型、修改注意力结构或输入表征 | `benchmarks/model_sources.py`（注册新模型来源）+ `benchmarks/configs/*.json` | 按新增配置名执行 `benchmark.py launch` |
-
-## 6. 运行与安全规范
+## 5. 运行与安全规范
 
 1. **严禁同卡混跑**：正式计时对照必须独占整张空闲 GPU，统一经带 GPU 队列锁的官方启动入口拉起，严禁在实验进行中向同一张卡手动启动诊断容器。
-2. **严禁直接修改上游模型源码**：局部算子对比一律通过运行时变体注入实现，网络结构重构通过模型来源接口接入（参见 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），保证历史基线与官方权重随时可复现。
+2. **严禁直接修改上游模型源码**：局部算子对比一律通过运行时变体注入实现，网络结构重构通过模型来源接口接入（详见[模型改造与接入指南](./development.md)与 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），保证历史基线与官方权重随时可复现。
 3. **分支与合并规范**：新增实验代码或手册记录统一在独立分支或个人 Fork 仓库上完成后发起合并请求，合并前确认本地校验通过；个人临时连接脚本与草稿文件不纳入版本库。
 4. **文档脱敏与资产隔离规范**：手册仓库严禁提交任何密码、Token、真实公网连接信息或受控原始数据；大体积模型权重、信号矩阵与原始 trace 一律留存服务器工作区，文档中仅引用运行编号与校验摘要。
 
-
-> 导航：[返回总目录](./README.md) · 下一章：[architecture](./architecture.md)
+> 导航：[返回总目录](./README.md) · 下一章：[development](./development.md) · 模型架构：[architecture](./architecture.md)

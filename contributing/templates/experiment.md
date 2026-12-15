@@ -9,7 +9,7 @@ variant: <benchmarks/variants.py 中注册的变体名>
 baseline_ref: <对照基线 run_id 或 EXP 编号>
 git_commit: <短哈希>
 hardware: 1x A100-PCIE-40GB
-tags: [keyword1, keyword2]
+tags: [operator, keyword1, keyword2]  # 必选分类标签：operator / architecture / training / task-specific
 ---
 
 # EXP-NNN：<实验标题>
