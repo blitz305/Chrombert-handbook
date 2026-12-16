@@ -14,13 +14,24 @@
 
 ### 1.1 硬件与容器基线
 
+正式评测默认运行在基于官方 `chrombert:v1.1.0` 离线派生的 `chrombert-benchmark:v1.1.0` 镜像中（定义见 `benchmarks/Dockerfile.v1.1.0`），仅额外拷贝 `bedtools v2.30.0` 可执行文件，无需联网即可重建并保证区间交集结果一致。启动器默认分配 64 GiB 共享内存并关闭容器外网访问，可通过 `--image` / `--shm-size` 或环境变量 `BENCHMARK_IMAGE` / `BENCHMARK_SHM_SIZE` 按需覆写。
+
 | 项目 | 当前约定规格 |
 | --- | --- |
 | 运行主机 | 实验室 GPU 服务器（`zhanglab4`） |
 | 正式评测显卡 | `1× NVIDIA A100-PCIE-40GB`（单卡独占运行，禁止同卡混跑） |
-| 容器与软件栈 | 实验室固定 Docker 镜像：`PyTorch 2.0.1`、`CUDA 11.7`、`FlashAttention 2.3.2`、`Lightning 2.0.4` |
+| 标准运行镜像 | `chrombert-benchmark:v1.1.0`（离线派生自官方 `chrombert:v1.1.0`，内置 `bedtools v2.30.0`） |
+| 核心软件栈 | `Python 3.9.21`、`PyTorch 2.2.2+cu121`、`CUDA 12.1`、`FlashAttention 2.4.3.post1`、`Lightning 2.5.1`、`TorchMetrics 1.7.0`、`Triton 2.2.0`、`Transformers 4.28.1` |
 | 固定上游提交 | `10589002597a9ef06613ed41b6ee83e8dd565c25`（打包时由 Git 导出并记录） |
-| 独立复算回退 | 宿主机缺少科学计算依赖时，`check` 自动借用 CPU 容器复核指标 |
+| 独立复算回退 | 宿主机缺少科学计算依赖时，`check` 与 `compare-interpretability` 自动借用标准镜像在 CPU 容器中复核 |
+
+> **兼容说明**：PyTorch 2.2.2 绑定的 `Triton 2.2.0` 移除了 `tl.dot(..., trans_b=...)` 参数；在不改动只读共享资产目录的前提下，`benchmarks/tasks/eqtl.py` 会在加载冻结的外部 DNABERT-2 编码器时自动检测该接口并回退至 DNABERT-2 内置 PyTorch 注意力路径。该回退仅影响冻结的 DNA 序列分支，不影响 ChromBERT 主干的 FlashAttention 2.4.3 加速路径。
+
+如需在离线环境中重建标准评测镜像，可在仓库根目录执行：
+
+```bash
+docker build --pull=false -f benchmarks/Dockerfile.v1.1.0 -t chrombert-benchmark:v1.1.0 benchmarks
+```
 
 ### 1.2 生信与数据依赖工具
 
@@ -47,7 +58,7 @@ export BENCHMARK_WORKSPACE=/absolute/path/to/shared/chrombert
 | `$BENCHMARK_WORKSPACE/assets/hg38_1kb/` | 人工预置（只读） | `hg38_6k_1kb.hdf5`（HDF5，约 13 GiB）<br>`hg38_6k_1kb_region.bed`（BED）、`config/hg38_6k_meta.json`（JSON）、`config/hg38_6k_factors_list.txt`（TXT）<br>`checkpoint/*.ckpt`（PyTorch 权重）、`checkpoint/dnabert2-117m/`（离线模型目录）<br>`other/hg38.fa` 与 `.fai`（FASTA / 索引）、`config/hg38ToHg19.over.chain.gz`（Chain）<br>`demo/prompt_imputation/MAZ_K562_sample250k_ids.csv`（CSV） | 存放全部共享静态资产：1 kb 全基因组 6K 染色质信号矩阵、参考区间与调控因子元数据、预训练与官方任务权重、离线 DNABERT-2 权重、hg38 参考基因组、坐标转换链以及 Cistrome 结合信号补全的 25 万固定抽样清单 |
 | `$BENCHMARK_WORKSPACE/cache/` | 首次脚本提取 | `demo.tar.gz`（官方原始压缩包）<br>`official-gep/`、`official-demo/`（解包后的任务 CSV / BED 输入表） | 缓存官方演示数据包及解包生成的下游任务输入表；当资产目录未预置对应任务表时，通过一次性的提取脚本准备 |
 | `$BENCHMARK_WORKSPACE/bundles/` | 运行自动生成（只读归档） | 按次生成的不可变运行包目录（固定 Git 提交导出的 `chrombert/` 源码、`task.json`、官方 Notebook 快照与输入哈希清单） | 锁定单次评测的代码与输入版本并以只读方式挂载进容器，保证历史实验可随时精确复现 |
-| `$BENCHMARK_WORKSPACE/runs/benchmark/` | 运行自动生成 | 按 `<run_id>` 组织的结果目录（`run.log`、`exit_code` 及 `result/` 下的配置、划分、预测、权重、验收与 trace 文件） | 持久化归档每次评测与剖析的完整产物，具体文件说明见第 4 节 |
+| `$BENCHMARK_WORKSPACE/runs/benchmark/` | 运行自动生成 | 按 `<run_id>` 组织的结果目录（`run.log`、`exit_code`、`docker_image` 及 `result/` 下的配置、划分、预测、权重、验收与 trace 文件） | 持久化归档每次评测与剖析的完整产物，具体文件说明见第 4 节 |
 
 如需首次从官方 `demo.tar.gz` 准备任务输入缓存，可执行以下命令提取并校验：
 
@@ -77,7 +88,7 @@ python3 benchmarks/benchmark.py launch ezh2 --mode full \
 
 ### 3.2 运行优化变体对照与 Profiler 采样
 
-运行优化变体或采集性能剖析时，统一复用已归档的基线运行目录，以确保数据划分、软硬件环境与基线完全对齐：
+运行优化变体或采集性能剖析时，统一复用已归档的同环境基线运行目录，以确保数据划分、软硬件环境与基线完全对齐：
 
 ```bash
 # 3. 复用基线划分，运行优化变体全流程端到端对照
@@ -92,18 +103,23 @@ python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
   --from-run "$BENCHMARK_WORKSPACE/runs/benchmark/<baseline_run_dir>" \
   --workspace "$BENCHMARK_WORKSPACE" --gpu <IDLE_GPU_ID>
 
-# 5. 短跑模式（当前支持 eqtl、starr：每划分 16 条记录，训练 1 轮）
+# 5. 短跑模式（当前支持 eqtl、starr：每划分 16 条记录，训练 1 轮，单种子）
 python3 benchmarks/benchmark.py launch eqtl --mode smoke \
   --workspace "$BENCHMARK_WORKSPACE" --gpu <IDLE_GPU_ID>
 ```
 
-### 3.3 结果验收与 CPU 回归测试
+### 3.3 结果验收、可解释性对比与 CPU 回归测试
 
 ```bash
-# 6. 独立复算指标验收（可传入运行目录或其 result/ 子目录）
+# 6. 独立复算指标与可解释性验收（可传入运行目录或其 result/ 子目录）
 python3 benchmarks/benchmark.py check "$BENCHMARK_WORKSPACE/runs/benchmark/<run_dir>"
 
-# 7. CPU 契约与回归单测（需 NumPy、pandas、SciPy、scikit-learn）
+# 7. 量化对比两次归档的调控因子排名与嵌入一致性（支持 gep / ezh2 / eqtl / starr）
+python3 benchmarks/benchmark.py compare-interpretability \
+  "$BENCHMARK_WORKSPACE/runs/benchmark/<baseline_run_dir>" \
+  "$BENCHMARK_WORKSPACE/runs/benchmark/<candidate_run_dir>"
+
+# 8. CPU 契约与回归单测（需 NumPy、pandas、SciPy、scikit-learn）
 PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 ```
 
@@ -114,15 +130,17 @@ PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 | 文件 / 路径 | 说明 |
 | --- | --- |
 | `exit_code` | 容器退出码（成功为 `0`） |
-| `run.log` | 完整标准输出与错误日志 |
-| `result/status.json` | 运行状态与验收标记（`verified` 等） |
-| `result/config.json` | 本次生效配置、随机种子、变体元数据及实际可见物理 GPU UUID |
-| `result/metrics.json` | 阶段墙钟耗时、推理吞吐、GPU 峰值已分配/预留显存、CPU RSS 峰值、输入/产物体积 |
-| `result/split_manifest.json` | 数据来源、样本计数、重叠审计及划分 SHA-256（eQTL / STARR-seq 等） |
+| `run.log` | 完整标准输出与错误日志（含逐次验证指标打印） |
+| `docker_image` | 本次实际使用的镜像名称与 SHA-256 摘要 |
+| `result/status.json` | 运行状态与验收标记（`complete` / `verified` 等） |
+| `result/config.json` | 本次生效配置、随机种子、变体元数据、软件栈版本及实际可见物理 GPU UUID |
+| `result/metrics.json` | 阶段墙钟耗时、推理吞吐、GPU 峰值已分配/预留显存、CPU RSS 峰值、验证历史轨迹、多种子汇总与可解释性量化汇总 |
+| `result/split_manifest.json` | 数据来源、样本计数、重叠审计及划分 SHA-256（eQTL / STARR-seq） |
 | `result/splits/` | 持久化保存的训练/验证/测试划分清单 |
-| `result/test_predictions.csv` | 逐样本测试预测值与真实标签 |
-| `result/regulator_rankings.csv` | 可解释性因子排名（`ezh2`、`gep`） |
-| `result/check.json` | 独立复算验收结果（逐行匹配检查 + `1e-6` 容差核验） |
+| `result/checkpoints/` | 验证集最优权重（单种子 `tutorial-best-validation.ckpt` / `tutorial-selected.ckpt`；多种子 `seed-*-selected.ckpt`）及按配置保留的末轮权重 |
+| `result/test_predictions*.csv` | 逐样本测试预测值与真实标签（`eqtl` 按种子输出 `test_predictions_seed_{42,43,44}.csv`） |
+| `result/regulator_rankings*.csv`<br>`result/regulator_means*.npz` | 四项微调任务（`gep`、`ezh2`、`eqtl`、`starr`）的可解释性调控因子排名表与分组均值嵌入压缩包（`eqtl` 按种子分别归档） |
+| `result/check.json` | 独立复算验收结果（预测逐行匹配与 `1e-6` 容差核验、多种子统计及可解释性汇总复算） |
 | `result/*_trace.json` / `*_operators.txt` | Profiler 模式产出的时间线与算子统计（仅 `profile` / `profile-only`） |
 
 ## 5. 运行与安全规范

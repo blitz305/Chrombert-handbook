@@ -2,7 +2,7 @@
 id: PM-001
 title: GEP 从头微调预测头 Conv2d+ReLU 失活（dead ReLU 坍缩）
 date: 2026-11-23
-updated: 2026-11-27
+updated: 2026-12-16
 status: open
 severity: high
 tasks: [gep]
@@ -67,7 +67,7 @@ tags: [model, execution, collapse, dead-relu, general-header, gep, finetune]
 ## 5. 当前规避与后续根治计划
 
 - **当前规避**：GEP 算子加速与数值精度对照统一在固定 512 基因清单上使用官方微调权重 `gep_fibroblast_to_myoblast.ckpt` 评估推理；从头微调仅用于验证训练阶段耗时与显存占用，**不引用坍缩模型的因子排名作生物学结论**。
-- **根治验证计划（见 [Roadmap P0](../roadmap.md)）**：在 `gep` 上记录全轮 `conv` 输出正值比例轨迹，单变量对照 `LeakyReLU(0.01)` / `GELU` 替换 `GeneralHeader.activation`、降低 `lr` / 调整 warmup，以及对比 `gep_zero_inflation=True`（`GepHeader`）。
+- **根治进展与验证计划（见 [Roadmap P0](../roadmap.md)）**：`gep.json`（提交 `c4fbe3d`）已将默认学习率下调至 `5e-5`、启用 `gradient_clip_val=1.0` 并将验证频率加密至每 0.25 轮一次（配合 `validation_history` 记录收敛轨迹），目前正开展收敛验证；若高步数或多种子下仍出现失活，将继续单变量对照 `LeakyReLU(0.01)` / `GELU` 替换 `GeneralHeader.activation` 及启用零膨胀头 `gep_zero_inflation=True`（`GepHeader`）。在完整验收确认消除坍缩前，本复盘保持 `open` 状态。
 
 
 > 导航：[返回总目录](../README.md) · [postmortems/](./README.md) · 工程决策：[decisions/](../decisions/README.md)

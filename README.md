@@ -14,7 +14,7 @@ ChromBERT 是面向染色质调控研究的预训练基础模型，核心提供�
 ### Part 2. 模型架构与统一评测
 
 - [architecture](./architecture.md) - ChromBERT 分层架构规格、论文八大下游任务全景、张量维度流与核心源码索引
-- [benchmark](./benchmark.md) - 五项标准任务的原版基线、配置参数总表、数据防泄漏审计与验收口径
+- [benchmark](./benchmark.md) - 五项标准任务的原版基线、配置参数总表、数据防泄漏审计、验收口径与四任务量化可解释性评测体系
 
 ### Part 3. 通用工程知识
 
@@ -56,6 +56,7 @@ ChromBERT 是面向染色质调控研究的预训练基础模型，核心提供�
 
 ## 近期更新
 
+- 2026-12-16：评测框架升级至 `chrombert-benchmark:v1.1.0`（PyTorch 2.2.2 / CUDA 12.1 / FlashAttention 2.4.3，提交 `a7a44ee`），完成全阶段统一 BF16 AMP、验证集最优权重评测、推理批大小扩容、eQTL 三种子统计与四项微调任务标准化量化可解释性体系接入（详见 [onboarding](./onboarding.md) 与 [benchmark §5](./benchmark.md#5-标准化可解释性量化评测体系)）。
 - 2026-12-11：完成内置 LayerNorm 单因素替换全任务 BF16 对照（[EXP-002](./experiments/EXP-002-layernorm-builtin.md)）。
 - 2026-11-23：完成五项下游任务统一 Benchmark 接入与防泄漏划分审计、内置 GELU 对照（[EXP-001](./experiments/EXP-001-gelu-builtin.md)）与 GEP 预测头失活定位（[PM-001](./postmortems/PM-001-gep-header-dead-relu.md)）。
 

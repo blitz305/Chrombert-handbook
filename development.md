@@ -1,6 +1,6 @@
 # 模型改造与接入指南
 
-本页面向计划对 ChromBERT 进行算子优化、模块替换或架构重构的开发者，说明如何在不改动上游参考代码的前提下接入新模型变体，并走通本地单测、同划分基线对照与结果归档的完整闭环。
+本页面向计划对 ChromBERT 进行算子优化、模块替换或架构重构的开发者，说明如何在不改动上游参考代码的前提下接入新模型变体，并走通本地单测、同划分基线对照、量化可解释性比对与结果归档的完整闭环。
 
 ## 本页目录
 
@@ -23,7 +23,7 @@
 
 ## 2. 运行时变体注入机制
 
-评测框架已将全部五项任务的训练、推理与可解释性提取统一固定在 BF16 混合精度下执行；因此，运行时变体机制只聚焦于 ChromBERT 基础模型自身的算子与模块改造。当启动器激活某个变体时，会在任务运行上下文内临时替换目标类，并在正常结束或异常退出时自动恢复上游原始定义。
+评测框架已将全部五项任务的训练、推理与可解释性提取统一固定在 **BF16 混合精度（AMP）** 下执行（统一保留 FP32 主权重并由 `torch.autocast` 调度，不再额外将模型整体转为 BF16 权重）；因此，运行时变体机制只聚焦于 ChromBERT 基础模型自身的算子与模块改造。当启动器激活某个变体时，会在任务运行上下文内临时替换目标类，并在正常结束或异常退出时自动恢复上游原始定义。
 
 为避免破坏官方检查点兼容性，凡涉及可学习参数的替换模块，必须严格沿用原版参数键名与数值偏置约定，确保官方预训练权重与下游任务权重可以直接零转换加载。
 
@@ -47,25 +47,30 @@
 
 新增任何模型变体或架构改造后，按以下四步完成从本地冒烟到正式基准验收的闭环：
 
-1. **执行本地 CPU 契约回归**：提交 GPU 任务前先在本地运行 CPU 单元测试，几秒内即可校验新变体的挂载逻辑、异常还原行为以及归档与复算接口是否完好。
-2. **开展轻量预检与短跑冒烟**：先执行环境与输入校验预检，必要时在支持短跑模式的任务上验证前反向与预测导出畅通，避免直接占用整卡长时间空跑。
-3. **复用原版基线运行端到端对照**：在独占单卡上指定一份已验收的原版基线归档目录，运行完整模式并完成独立复算验收，严格确保数据划分、随机种子、GPU 型号与软件栈完全一致（测量与验收口径见 [benchmark §2](./benchmark.md#2-统一测量与验收口径)）。
+1. **执行本地 CPU 契约回归**：提交 GPU 任务前先在本地运行 CPU 单元测试，几秒内即可校验新变体的挂载逻辑、异常还原行为以及归档、复算与可解释性接口是否完好。
+2. **开展轻量预检与短跑冒烟**：先执行环境与输入校验预检，必要时在支持短跑模式的任务（`eqtl`、`starr`）上验证前反向、预测导出与可解释性提取畅通，避免直接占用整卡长时间空跑。
+3. **复用同环境原版基线运行端到端对照**：在独占单卡上指定一份**同一镜像与同一软件栈**下已验收的原版基线归档目录，运行完整模式并完成独立复算验收。启用 `--from-run` 且基线含可解释性归档时，运行器会自动在 `metrics.json` 中记录与基线的因子排名和嵌入一致性比对；也可随时用独立命令对比任意两次归档（验收与可解释性口径见 [benchmark §2](./benchmark.md#2-统一测量与验收口径) 与 [§5](./benchmark.md#5-标准化可解释性量化评测体系)）。
 4. **按需采集局部 Profiler 归因**：若观察到耗时、显存或数值表现与预期不符，基于同一基线运行局部性能剖析定位算子瓶颈与峰值显存来源（详见 [Profiler 性能剖析指南](./knowledge/profiling.md)）。
 
 ```bash
 # 1. 本地 CPU 契约回归测试
 PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 
-# 2. 复用已验收原版基线划分，运行完整端到端对照（关闭 Profiler）
+# 2. 复用同环境已验收原版基线划分，运行完整端到端对照（关闭 Profiler）
 python3 benchmarks/benchmark.py launch ezh2 --mode full \
   --variant <new-variant> \
   --from-run "$BENCHMARK_WORKSPACE/runs/benchmark/<verified_baseline_run>" \
   --workspace "$BENCHMARK_WORKSPACE" --gpu <IDLE_GPU_ID>
 
-# 3. 独立复算指标验收
+# 3. 独立复算指标与可解释性验收
 python3 benchmarks/benchmark.py check "$BENCHMARK_WORKSPACE/runs/benchmark/<new_run_dir>"
 
-# 4. 仅在需要算子与显存归因时采集局部 Profiler trace
+# 4. 独立量化对比基线与变体的调控因子排名与嵌入一致性
+python3 benchmarks/benchmark.py compare-interpretability \
+  "$BENCHMARK_WORKSPACE/runs/benchmark/<verified_baseline_run>" \
+  "$BENCHMARK_WORKSPACE/runs/benchmark/<new_run_dir>"
+
+# 5. 仅在需要算子与显存归因时采集局部 Profiler trace
 python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
   --variant <new-variant> \
   --from-run "$BENCHMARK_WORKSPACE/runs/benchmark/<verified_baseline_run>" \
