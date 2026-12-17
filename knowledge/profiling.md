@@ -6,7 +6,7 @@
 
 - [1. 采样模式选择：日常用 profile-only 即可](#1-采样模式选择日常用-profile-only-即可)
 - [2. 结果排查顺序：按步打开三类产物](#2-结果排查顺序按步打开三类产物)
-- [3. 读数避坑与深度拆解思路](#3-读数避坑与深度拆解思路)
+- [3. 读数注意事项与深度拆解思路](#3-读数注意事项与深度拆解思路)
 
 ## 1. 采样模式选择：日常用 `profile-only` 即可
 
@@ -37,7 +37,7 @@ python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
 
 运行结束后，框架会自动对编码器、注意力、前馈层、激活层、预测头与数据加载等待分段计时。进入结果目录后按下面顺序排查即可：
 
-1. **先看 `training_operators.txt` / `inference_operators.txt`（最直观的文字体检表）**
+1. **先看 `training_operators.txt` / `inference_operators.txt`（直观的文本汇总表）**
    - 文件前半段按模块汇总了各部分的调用次数和耗时，能立刻看出主要开销落在注意力、前馈层、预测头还是数据读取。
    - 文件后半段列出了最耗时的前 25 个底层算子，扫一眼即可识别常见性能问题：
 
@@ -54,10 +54,10 @@ python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
 3. **需要细查时间线时，打开 `training_trace.json` / `inference_trace.json`**
    - 直接把文件拖进浏览器里的 `https://ui.perfetto.dev`（或 Chrome 地址栏输入 `chrome://tracing`），即可看到按时间排列的 CPU / GPU 彩色时间轴，直观定位 GPU 空转气泡或某一步突然拉长的原因。
 
-## 3. 读数避坑与深度拆解思路
+## 3. 读数注意事项与深度拆解思路
 
 - **模块耗时会嵌套重叠，不能直接相加**：算子表里 `encoder` 的耗时已经包含内部的 `attention` 与 `feed_forward`，而 `feed_forward` 又包含 `ffn_gelu`；评估占比时切勿将父子模块直接求和。
 - **精算单个模块触发了哪些 GPU kernel**：文字汇总表会把全网所有的乘法、加法混在一起统计。需要精拆某个模块的具体核函数开销时，可从 `trace.json` 筛出该模块时间窗口内发起的 CPU 算子，再按 PyTorch 记录的配对编号（`correlation`）关联对应的 GPU kernel 耗时（实践示例见 [EXP-001 §3.1](../experiments/EXP-001-gelu-builtin.md#31-算子融合与-bf16-隐式升精度连锁效应) 与 [EXP-002 §3](../experiments/EXP-002-layernorm-builtin.md#3-layernorm-核函数与精度分析)）。
-- **定位显存峰值时刻的元凶**：训练期间显存随前反向动态起伏，单看峰值数字无法知道是谁占用了显存。可按时间顺序回放 `trace.json` 中的显存分配与释放事件（`[memory]`），在总分配量达到最高峰的一刻统计尚未释放的大块张量，就能精确区分反向激活保留、临时拷贝缓冲与梯度占用（实践示例见 [EXP-001 §3.2](../experiments/EXP-001-gelu-builtin.md#32-训练峰值显存近乎腰斩的精确拆解)）。
+- **定位显存峰值时刻的主要占用来源**：训练期间显存随前反向动态起伏，单看峰值数字无法知道是谁占用了显存。可按时间顺序回放 `trace.json` 中的显存分配与释放事件（`[memory]`），在总分配量达到最高峰的一刻统计尚未释放的大块张量，就能精确区分反向激活保留、临时拷贝缓冲与梯度占用（实践示例见 [EXP-001 §3.2](../experiments/EXP-001-gelu-builtin.md#32-训练峰值显存大幅下降的精确拆解)）。
 
 > 导航：[返回总目录](../README.md) · [knowledge/](./README.md) · 下一篇：[gpu-compute-precision](./gpu-compute-precision.md) · 统一评测：[benchmark](../benchmark.md)

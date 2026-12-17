@@ -43,4 +43,4 @@ tags: [operator, keyword1, keyword2]  # 必选分类标签：operator / architec
 ## 4. 结论、边界与下一步
 
 - **采纳结论**：<是否进入默认推荐变体>
-- **发现的新问题 / 后续动作**：<若暴露踩坑，链接新建 `../postmortems/PM-NNN-*.md`；若形成长期规范，链接 `../decisions/ADR-NNN-*.md`>
+- **发现的新问题 / 后续动作**：<若暴露故障或数值异常，链接新建 `../postmortems/PM-NNN-*.md`；若形成长期规范，链接 `../decisions/ADR-NNN-*.md`>

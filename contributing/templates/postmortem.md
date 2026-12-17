@@ -1,6 +1,6 @@
 ---
 id: PM-NNN
-title: <简短描述失败现象或工程坑点>
+title: <简短描述故障现象或工程问题>
 date: YYYY-MM-DD
 updated: YYYY-MM-DD
 status: open
@@ -10,7 +10,7 @@ git_commit: <相关提交短哈希>
 tags: [model, keyword1, keyword2]  # 按技术层级选填：infra / data / model / execution / evaluation
 ---
 
-# PM-NNN：<失败或踩坑标题>
+# PM-NNN：<故障或失败标题>
 
 > **TL;DR**：<一句话概括发生了什么问题、影响范围、已确认的根因及当前状态。>
 
@@ -36,5 +36,5 @@ tags: [model, keyword1, keyword2]  # 按技术层级选填：infra / data / mode
 
 ## 5. 当前规避与后续根治计划
 
-- **当前规避措施**：<其他同学现在该如何绕开此坑>
+- **当前规避措施**：<团队成员现阶段应如何规避该问题>
 - **待跟进动作**：<关联 `../../roadmap.md` 或后续修复实验编号>

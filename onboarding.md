@@ -1,11 +1,11 @@
 # 运行环境与快速上手
 
-本页记录 ChromBERT 评测使用的服务器与容器环境、生信依赖工具、共享工作区目录契约、常用运行命令及日常安全规范。如需新增算子优化变体或修改模型结构，请参阅[模型改造与接入指南](./development.md)。
+本页记录 ChromBERT 评测使用的服务器与容器环境、生信依赖工具、共享工作区目录规范、常用运行命令及日常安全规范。如需新增算子优化变体或修改模型结构，请参阅[模型改造与接入指南](./development.md)。
 
 ## 本页目录
 
 - [1. 标准运行环境与依赖工具](#1-标准运行环境与依赖工具)
-- [2. 共享工作区目录契约](#2-共享工作区目录契约)
+- [2. 共享工作区目录规范](#2-共享工作区目录规范)
 - [3. 常用命令](#3-常用命令)
 - [4. 单次运行归档目录结构](#4-单次运行归档目录结构)
 - [5. 运行与安全规范](#5-运行与安全规范)
@@ -45,7 +45,7 @@ docker build --pull=false -f benchmarks/Dockerfile.v1.1.0 -t chrombert-benchmark
 | **pyfaidx** | Python 库 | 为大规模参考基因组 FASTA 建立轻量随机索引（`.fai`） | 在 eQTL 精细定位任务中，按变异坐标实时切片提取以变异为中心的 1,000 bp 参考与替代等位 DNA 序列 |
 | **h5py** | Python 库 | 对超大 HDF5 科学数据文件执行按索引随机切片读取 | 训练与推理时按样本编号按需读取约 13 GiB 的 6K 染色质信号矩阵及预计算嵌入缓存，避免整表载入内存 |
 
-## 2. 共享工作区目录契约
+## 2. 共享工作区目录规范
 
 运行 Benchmark 前，在仓库根目录设置共享工作区环境变量（所有静态资产与运行包均以**只读**方式挂载进实验容器）：
 
@@ -103,7 +103,7 @@ python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
   --from-run "$BENCHMARK_WORKSPACE/runs/benchmark/<baseline_run_dir>" \
   --workspace "$BENCHMARK_WORKSPACE" --gpu <IDLE_GPU_ID>
 
-# 5. 短跑模式（当前支持 eqtl、starr：每划分 16 条记录，训练 1 轮，单种子）
+# 5. 冒烟模式（当前支持 eqtl、starr：每划分 16 条记录，训练 1 轮，单种子）
 python3 benchmarks/benchmark.py launch eqtl --mode smoke \
   --workspace "$BENCHMARK_WORKSPACE" --gpu <IDLE_GPU_ID>
 ```
@@ -119,7 +119,7 @@ python3 benchmarks/benchmark.py compare-interpretability \
   "$BENCHMARK_WORKSPACE/runs/benchmark/<baseline_run_dir>" \
   "$BENCHMARK_WORKSPACE/runs/benchmark/<candidate_run_dir>"
 
-# 8. CPU 契约与回归单测（需 NumPy、pandas、SciPy、scikit-learn）
+# 8. CPU 接口与回归单测（需 NumPy、pandas、SciPy、scikit-learn）
 PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 ```
 
@@ -145,7 +145,7 @@ PYTHONPATH=benchmarks python3 -B -m unittest discover -s benchmarks/tests -v
 
 ## 5. 运行与安全规范
 
-1. **严禁同卡混跑**：正式计时对照必须独占整张空闲 GPU，统一经带 GPU 队列锁的官方启动入口拉起，严禁在实验进行中向同一张卡手动启动诊断容器。
+1. **严禁同卡混跑**：正式计时对照必须独占整张空闲 GPU，统一经带 GPU 队列锁的官方启动入口执行，严禁在实验进行中向同一张卡手动启动诊断容器。
 2. **严禁直接修改上游模型源码**：局部算子对比一律通过运行时变体注入实现，网络结构重构通过模型来源接口接入（详见[模型改造与接入指南](./development.md)与 [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md)），保证历史基线与官方权重随时可复现。
 3. **分支与合并规范**：新增实验代码或手册记录统一在独立分支或个人 Fork 仓库上完成后发起合并请求，合并前确认本地校验通过；个人临时连接脚本与草稿文件不纳入版本库。
 4. **文档脱敏与资产隔离规范**：手册仓库严禁提交任何密码、Token、真实公网连接信息或受控原始数据；大体积模型权重、信号矩阵与原始 trace 一律留存服务器工作区，文档中仅引用运行编号与校验摘要。

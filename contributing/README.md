@@ -2,12 +2,12 @@
 
 本页规定 ChromBERT Engineering Handbook 的文件命名、元数据字段、证据分级、安全脱敏规范与提交前校验流程。
 
-## 1. 文件命名与落位规则
+## 1. 文件命名与存放规范
 
 | 文档类型 | 存放路径 | 命名规范 | 模板 |
 | --- | --- | --- | --- |
 | 优化实验记录 | `experiments/` | `EXP-NNN-<short-slug>.md`（顺序递增编号） | [experiment.md](./templates/experiment.md) |
-| 失败/踩坑复盘 | `postmortems/` | `PM-NNN-<short-slug>.md` | [postmortem.md](./templates/postmortem.md) |
+| 故障与失败复盘 | `postmortems/` | `PM-NNN-<short-slug>.md` | [postmortem.md](./templates/postmortem.md) |
 | 工程决策记录 | `decisions/` | `ADR-NNN-<short-slug>.md` | [adr.md](./templates/adr.md) |
 | 通用工程知识 | `knowledge/` | `<topic-slug>.md`（按主题沉淀可迁移方法论） | — |
 | 顶层常青参考 | 仓库根目录 `*.md` | 优先在 `onboarding` / `development` / `architecture` / `benchmark` / `roadmap` 迭代，新增顶层章节需经 PR 评审 | — |
@@ -17,7 +17,7 @@
 ## 2. 写作规范
 
 1. **先给结论再展证据**：每篇文档标题后紧跟 3 行以内 TL;DR 摘要，直接写清改动内容、核心结果与是否采纳。
-2. **阅读叙述与工程规格分层**：开场导言、动机背景与机理解释保持流畅自然的人话中文，不在句子中间连塞模块路径、超参键值对或哈希串；源码位置、参数配置、命令与对比数据统一收进结构化表格或独立代码块。
+2. **阅读叙述与工程规格分层**：开场导言、动机背景与机理解释保持流畅自然的中文技术叙述，不在正文句中堆砌模块路径、超参键值对或哈希串；源码位置、参数配置、命令与对比数据统一收进结构化表格或独立代码块。
 3. **数据可溯源、未验证项明示**：正文中出现的关键指标须对应明确的代码提交、配置文件、运行编号与验收状态，并区分「全量/正式基准」「固定权重对照」「采样 Profiler」；尚未实测的推测用自然语言注明「待实测验证」，不将猜测写成源码事实。
 4. **内部跳转保持相对路径**：全部跨文件引用统一使用带 `.md` 后缀的相对路径（如 `../postmortems/PM-001-gep-header-dead-relu.md`），保证在 GitHub 网页端与本地编辑器中均可直接跳转；服务器运行编号与上游源码行号使用行内代码标注，不写本地无法解析的断链。
 
@@ -66,9 +66,9 @@
 python3 scripts/check_handbook.py
 ```
 
-脚本退出码为 `0` 后，在独立分支或个人 Fork 仓库提交并发起 Pull Request（多人并行新增记录时，按合并进 `main` 前的最新编号顺延以避免撞号）。
+脚本退出码为 `0` 后，在独立分支或个人 Fork 仓库提交并发起 Pull Request（多人并行新增记录时，按合并进 `main` 前的最新编号顺延以避免编号冲突）。
 
-## 6. 本地检索与 Git 门禁配置
+## 6. 本地检索与 Git 提交前校验
 
 1. **多条件本地检索**：使用零依赖脚本 [`scripts/search_handbook.py`](../scripts/search_handbook.py) 按任务、状态、标签和中文关键词过滤：
 
@@ -78,12 +78,12 @@ python3 scripts/search_handbook.py --tag model --status mitigated
 python3 scripts/search_handbook.py --task gep 预测头
 ```
 
-2. **首次克隆后启用提交前门禁**：仓库内置 `.githooks/pre-commit`，每次 `git commit` 前自动运行 `check_handbook.py` 拦截断链、孤儿文档、未引用图件和敏感信息泄漏。首次克隆后执行一次即可启用：
+2. **首次克隆后启用提交前校验**：仓库内置 `.githooks/pre-commit`，每次 `git commit` 前自动运行 `check_handbook.py` 拦截断链、孤儿文档、未引用图件和敏感信息泄漏。首次克隆后执行一次即可启用：
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-3. **版本追溯与里程碑打标**：每次实验记录在 Frontmatter 中绑定 `ChromBERT` 仓库的 `git_commit` 与服务器 `run_id`；当某轮多任务基准全量验收收口时，可在手册仓库打里程碑标签（如 `v0.1-baseline`、`v0.2-bf16-layernorm`）。
+3. **版本追溯与里程碑打标**：每次实验记录在 Frontmatter 中绑定 `ChromBERT` 仓库的 `git_commit` 与服务器 `run_id`；当某轮多任务基准完成全量验收时，可在手册仓库打里程碑标签（如 `v0.1-baseline`、`v0.2-bf16-layernorm`）。
 
 > 导航：[返回总目录](../README.md) · 决策记录：[decisions/](../decisions/README.md) · 实验模板：[experiment.md](./templates/experiment.md)
