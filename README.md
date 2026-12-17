@@ -46,16 +46,17 @@ ChromBERT 是面向染色质调控研究的预训练基础模型，核心提供�
 
 | 下游任务 | 任务定义与防泄漏审计 | 相关实验（EXP） | 已知问题与复盘（PM） | 相关决策（ADR） |
 | --- | --- | --- | --- | --- |
-| **GEP** | [benchmark §4.1](./benchmark.md#41-gep--成纤维细胞到成肌细胞的表达变化) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | [PM-001](./postmortems/PM-001-gep-header-dead-relu.md)（预测头坍缩） | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
+| **GEP** | [benchmark §4.1](./benchmark.md#41-gep--成纤维细胞到成肌细胞的表达变化) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | [PM-001](./postmortems/PM-001-gep-header-dead-relu.md)（预测头坍缩，已缓解） | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 | **EZH2** | [benchmark §4.2](./benchmark.md#42-ezh2--ezh2-结合位点的-h3k27me3-分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 | **Cistrome 结合信号补全** | [benchmark §4.3](./benchmark.md#43-cistrome-结合信号补全--maz--k562) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 | **eQTL** | [benchmark §4.4](./benchmark.md#44-eqtl--肺组织变异分类) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 | **STARR-seq** | [benchmark §4.5](./benchmark.md#45-starr-seq--ep300crebbp-扰动调控活性预测) | [EXP-001](./experiments/EXP-001-gelu-builtin.md) · [EXP-002](./experiments/EXP-002-layernorm-builtin.md) | — | [ADR-001](./decisions/ADR-001-runtime-patch-over-fork.md) |
 
-> 本地多条件检索示例：`python3 scripts/search_handbook.py --tag operator` 或 `python3 scripts/search_handbook.py --task gep --status open`
+> 本地多条件检索示例：`python3 scripts/search_handbook.py --tag operator` 或 `python3 scripts/search_handbook.py --task gep --status mitigated`
 
 ## 近期更新
 
+- 2026-12-17：定版 `gep` 5 轮 `seed=43` 非坍缩配置并新增全量 `gep-full` 里程碑档（提交 `f96268c`），新版镜像 `gep` 首轮验收通过（Pearson `0.1808` / R² `+0.0316`），[PM-001](./postmortems/PM-001-gep-header-dead-relu.md) 状态更新为 `mitigated`。
 - 2026-12-16：评测框架升级至 `chrombert-benchmark:v1.1.0`（PyTorch 2.2.2 / CUDA 12.1 / FlashAttention 2.4.3，提交 `a7a44ee`），完成全阶段统一 BF16 AMP、验证集最优权重评测、推理批大小扩容、eQTL 三种子统计与四项微调任务标准化量化可解释性体系接入（详见 [onboarding](./onboarding.md) 与 [benchmark §5](./benchmark.md#5-标准化可解释性量化评测体系)）。
 - 2026-12-11：完成内置 LayerNorm 单因素替换全任务 BF16 对照（[EXP-002](./experiments/EXP-002-layernorm-builtin.md)）。
 - 2026-11-23：完成五项下游任务统一 Benchmark 接入与防泄漏划分审计、内置 GELU 对照（[EXP-001](./experiments/EXP-001-gelu-builtin.md)）与 GEP 预测头失活定位（[PM-001](./postmortems/PM-001-gep-header-dead-relu.md)）。

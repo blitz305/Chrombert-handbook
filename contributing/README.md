@@ -74,7 +74,7 @@ python3 scripts/check_handbook.py
 
 ```bash
 python3 scripts/search_handbook.py --tag operator
-python3 scripts/search_handbook.py --tag model --status open
+python3 scripts/search_handbook.py --tag model --status mitigated
 python3 scripts/search_handbook.py --task gep 预测头
 ```
 
