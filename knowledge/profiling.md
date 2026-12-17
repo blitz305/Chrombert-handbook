@@ -60,4 +60,4 @@ python3 benchmarks/benchmark.py launch ezh2 --mode profile-only \
 - **精算单个模块触发了哪些 GPU kernel**：文字汇总表会把全网所有的乘法、加法混在一起统计。需要精拆某个模块的具体核函数开销时，可从 `trace.json` 筛出该模块时间窗口内发起的 CPU 算子，再按 PyTorch 记录的配对编号（`correlation`）关联对应的 GPU kernel 耗时（实践示例见 [EXP-001 §3.1](../experiments/EXP-001-gelu-builtin.md#31-算子融合与-bf16-隐式升精度连锁效应) 与 [EXP-002 §3](../experiments/EXP-002-layernorm-builtin.md#3-layernorm-核函数与精度分析)）。
 - **定位显存峰值时刻的元凶**：训练期间显存随前反向动态起伏，单看峰值数字无法知道是谁占用了显存。可按时间顺序回放 `trace.json` 中的显存分配与释放事件（`[memory]`），在总分配量达到最高峰的一刻统计尚未释放的大块张量，就能精确区分反向激活保留、临时拷贝缓冲与梯度占用（实践示例见 [EXP-001 §3.2](../experiments/EXP-001-gelu-builtin.md#32-训练峰值显存近乎腰斩的精确拆解)）。
 
-> 导航：[返回总目录](../README.md) · [knowledge/](./README.md) · 统一评测：[benchmark](../benchmark.md)
+> 导航：[返回总目录](../README.md) · [knowledge/](./README.md) · 下一篇：[gpu-compute-precision](./gpu-compute-precision.md) · 统一评测：[benchmark](../benchmark.md)

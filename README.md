@@ -20,6 +20,8 @@ ChromBERT 是面向染色质调控研究的预训练基础模型，核心提供�
 
 - [knowledge/](./knowledge/README.md) - 从优化实践与排障经验中提炼的可迁移工程方法论
   - [profiling](./knowledge/profiling.md) - **Profiler 性能剖析指南**：采样模式选择、算子瓶颈速查与峰值显存拆解思路
+  - [gpu-compute-precision](./knowledge/gpu-compute-precision.md) - **GPU 计算与混合精度机制**：算子融合、BF16 隐式升精度陷阱、主权重配合与算子替换数值边界
+  - [training-stability](./knowledge/training-stability.md) - **模型训练稳定性与激活失活排查**：ReLU 死亡四步定位法、训练缓解与结构根治边界及多种子评估原则
 
 ### Part 4. 性能分析与优化实验
 
